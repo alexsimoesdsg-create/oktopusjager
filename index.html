@@ -1643,7 +1643,7 @@ window.OKJ={skillParts:(id,n)=>{const s=sheet(id),k=SK.find(x=>x[0]===n);if(!k)r
  iniMod:id=>{const s=sheet(id),k=SK.find(x=>x[0]==='Iniciativa');try{return skillVal(s,k)}catch(e){return 0}},
  pv:id=>{const s=sheet(id);return {pv:num(s.pv),max:num(s.pvMax)}},
  setPV:(id,v)=>{const s=sheet(id);s.pv=v;persist();if(curId===id&&tab==='ficha'&&!typingIn($('pFicha')))renderSheet(id)}};
-{const sc=document.createElement('script');sc.src='mesa.js?v=9';document.body.appendChild(sc);const si=document.createElement('script');si.src='inventario.js?v=1';document.body.appendChild(si);const sc2=document.createElement('script');sc2.src='combos.js?v=2';sc2.onload=()=>{if(curId&&$('cbBox'))$('cbBox').innerHTML=window.OKJ_COMBO.listHTML(curId)};document.body.appendChild(sc2)}
+{const sc=document.createElement('script');sc.src='mesa.js?v=10';document.body.appendChild(sc);const si=document.createElement('script');si.src='inventario.js?v=1';document.body.appendChild(si);const sc2=document.createElement('script');sc2.src='combos.js?v=2';sc2.onload=()=>{if(curId&&$('cbBox'))$('cbBox').innerHTML=window.OKJ_COMBO.listHTML(curId)};document.body.appendChild(sc2)}
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>
