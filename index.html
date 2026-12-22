@@ -544,6 +544,36 @@ dialog::backdrop{background:#000c}
 #pwe .tech{margin:12px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:14px}
 #pwe .tech dt{font:700 italic 13px var(--tg);text-transform:uppercase;color:var(--gold);letter-spacing:.03em}
 #pwe .tech dd{margin:0}
+
+/* mesa: mestre visível, revelar para alguém, ferramentas do mapa, áreas */
+.mtag{margin:8px auto 0;max-width:520px;text-align:center;font:600 13px Inter;color:var(--gold);background:#1a0a08cc;border:1px solid #dba64f66;padding:6px 10px}
+#mSub u{cursor:pointer;color:var(--gold)}
+#whoD{width:min(94vw,520px);max-height:90svh;overflow:auto}#whoD .warn{color:#ff8a7a;font-size:14px}
+.pick.tgt img{opacity:.45}.pick.tgt.on img{opacity:1;filter:none;border-color:var(--gold)}.pick.tgt.on span{color:var(--gold)}
+.pick i.all{display:grid;place-items:center;width:100%;aspect-ratio:3/5;font-size:28px;font-style:normal;border:2px solid transparent;background:#140806;opacity:.5}.pick.tgt.on i.all{opacity:1;border-color:var(--gold)}
+.mtools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;pointer-events:auto}.mtools select,.mtools .btn{min-height:38px;font-size:13px;padding:6px 10px}
+.adraw{position:absolute;left:10px;right:10px;top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--gold);padding:8px;z-index:4}.adraw span{flex:1 1 100%;font-size:13px}.adraw .btn{min-height:36px;font-size:13px;padding:5px 10px}
+.asvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.adot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.mload{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim)}
+/* inventário */
+.ivcar{display:grid;grid-template-columns:1fr 40px;gap:4px 8px;align-items:center;margin-bottom:8px}.ivcar .track{grid-column:1;height:8px;border-radius:4px;background:#1a0a08;overflow:hidden}.ivcar .track i{display:block;height:100%;background:var(--gold)}.ivcar small{grid-column:1;color:var(--dim);font-size:12.5px}.ivcar .q{grid-row:1/3;grid-column:2}.ivcar.over .track i{background:#e0473a}.ivcar.over small b{color:#ff8a7a}
+#invBox .q,.ivcar .q{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;background:#2a100c;border:1px solid var(--gold);color:var(--gold);font:800 16px/1 var(--tg);display:grid;place-items:center;clip-path:none}
+.ivl{display:grid;gap:6px}.ivi{display:grid;grid-template-columns:30px minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px;background:#140806}.ivi.on{border-color:var(--gold);box-shadow:0 0 0 1px #dba64f33 inset}
+.ivi .ic{font-size:20px;text-align:center}.ivn{all:unset;cursor:pointer;min-width:0}.ivn b{display:block;font:15px var(--hd);line-height:1.15}.ivn b em{font-style:normal;color:var(--gold);font-size:13px}.ivn small{display:block;color:var(--dim);font-size:12px;margin-top:2px;overflow-wrap:anywhere}
+.eqb{min-height:36px;padding:6px 10px;background:#2a100c;border:1px solid var(--gold);color:var(--gold);border-radius:8px;font:600 13px Inter;clip-path:none;cursor:pointer}.eqb.gold{background:var(--gold);color:#1a0a08}.eqb:disabled{opacity:.4}.eqb[aria-pressed=true]{background:var(--gold);color:#1a0a08}.ivp{font:600 13px Inter;color:var(--gold);white-space:nowrap}.ivempty{color:var(--dim);margin:6px 0;font-size:14px}
+.ivof>div{grid-column:2/4}.ivof [data-ofa]{grid-column:2}.ivof [data-ofr]{grid-column:3}.ivof{display:grid;grid-template-columns:26px 1fr 1fr;gap:8px;align-items:center;padding:10px;margin-bottom:8px;border:1px solid var(--gold);border-radius:10px;background:linear-gradient(90deg,#3a1a0a,#1a0a08)}.ivof b{display:block;font-size:14px}.ivof small{color:var(--dim);font-size:12px}
+details.eqn{margin-top:10px}details.eqn summary{cursor:pointer;color:var(--dim);font-size:13px;padding:6px 0}
+dialog.ivd{width:min(94vw,640px);max-height:92svh;overflow:auto}.ivh{display:grid;grid-template-columns:48px 1fr;gap:10px;align-items:start}.ivh h3{margin:0}.ivh small{color:var(--dim)}.ic.big{font-size:34px;text-align:center}.sl{margin:4px 0 0;color:var(--gold);font-weight:600;font-size:14px}
+.ivd .rule{margin:10px 0 4px;line-height:1.45}.ivd .ez,.ivrule .ez{background:#1d2a16;border-left:3px solid #7fcf6a;padding:8px 10px;border-radius:6px;line-height:1.45;margin:6px 0}
+.ivrules{display:grid;gap:6px;margin-top:10px}.ivrule{border:1px solid var(--line);border-radius:8px;padding:0 10px;background:#140806}.ivrule summary{cursor:pointer;display:flex;align-items:center;gap:6px;min-height:42px;list-style:none}.ivrule summary::-webkit-details-marker{display:none}.ivrule summary span{color:var(--gold);font-size:13px}.ivrule summary i{margin-left:auto;font-style:normal;width:26px;height:26px;border-radius:50%;border:1px solid var(--gold);color:var(--gold);display:grid;place-items:center;font-weight:800}.ivrule p{margin:6px 0 10px;font-size:14px;line-height:1.45}
+.ivmods{display:grid;gap:6px;margin-top:10px}.ivmods div{border:1px solid #dba64f55;border-radius:8px;padding:8px 10px}.ivmods p{margin:4px 0 0;font-size:14px}.ivmods small{color:var(--dim)}
+.ivqty{display:flex;align-items:center;gap:8px;margin:12px 0}.ivqty .btn{min-width:42px;padding:4px}.ivqty b{min-width:24px;text-align:center;font-size:18px}.ivprice{margin-left:auto;color:var(--gold);font-weight:700}
+.row.wrap{flex-wrap:wrap}.ivmore{margin:10px 0}.ivmore summary{cursor:pointer;color:var(--dim);padding:8px 0}.ivhint{color:var(--dim);font-size:13px;line-height:1.4}
+.ivch{display:grid;gap:8px}.ivch h3{margin:0}.ivlist{display:grid;gap:4px;max-height:38svh;overflow:auto;margin:8px 0;padding-right:4px}.ivrow{display:grid;grid-template-columns:26px 1fr auto;grid-template-rows:auto auto;gap:0 8px;text-align:left;padding:8px;min-height:0;clip-path:none;border-radius:8px;background:#140806;border:1px solid var(--line);color:inherit}.ivrow span{grid-row:1/3;font-size:18px;align-self:center}.ivrow b{font:14px var(--hd)}.ivrow small{grid-column:2;color:var(--dim);font-size:12px}.ivrow em{grid-row:1/3;grid-column:3;font-style:normal;color:var(--gold);font-size:13px;align-self:center}.ivrow.on{border-color:var(--gold)}
+.ivsel{border-top:1px solid var(--line);padding-top:12px;margin-top:6px}.ivmod{margin:10px 0}.ivmod summary{cursor:pointer;color:var(--gold);padding:8px 0;font-weight:600}.chips.sm button{font-size:12.5px;padding:7px 8px 6px}.ivmod select{width:100%;margin:6px 0}
+.ivform{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ivform .wide{grid-column:1/-1}.ivform textarea{min-height:70px}.ivpl{display:block;margin:10px 0}
+.ivbag{border-top:1px solid var(--line);padding:6px 0}.ivbag summary{cursor:pointer;padding:6px 0}.ivbag small{color:var(--dim)}.ivbag p{margin:4px 0 4px 8px;font-size:14px}
 </style>
 <dialog id="mgd"><div class="dh"><h3 style="font-size:20px">Adicionar magia</h3><button class="btn ic" onclick="this.closest('dialog').close()" aria-label="Fechar">✕</button></div>
 <input id="mgQ" placeholder="Buscar magia por nome ou efeito (ex.: fogo, cura, invisível)" autocomplete="off" style="margin-top:10px">
@@ -913,7 +943,7 @@ function renderSheet(id){
   </div>
  <div class="box frame"><h3>Poderes e habilidades <small>toque no ? para entender</small></h3><div id="pwList"></div><div class="row"><button class="btn gold" id="pwAdd">+ Poder</button><button class="btn" id="pwCustom">+ Personalizado</button></div><label style="margin-top:14px">Anotações de poderes<textarea id="f_poderes" placeholder="Usos por dia, escolhas feitas, combinações com o mestre…">${esc(s.poderes)}</textarea></label></div>
  <div class="box frame"><h3>Magias <small>toque no ? para entender</small></h3><div id="mgList"></div><div class="row"><button class="btn gold" id="mgAdd">+ Magia</button></div><label style="margin-top:14px">Anotações de magias<textarea id="f_magias" placeholder="Aprimoramentos que você usa, magias de outros livros…">${esc(s.magias)}</textarea></label></div>
- <div class="box frame"><h3>Equipamento</h3><textarea id="f_equip">${esc(s.equip)}</textarea><label style="margin-top:8px">Tibares (T$)<input id="f_tibares" value="${esc(s.tibares)}" inputmode="decimal"></label></div>
+ <div class="box frame"><h3>Inventário <small>toque num item para ver a regra</small></h3><div id="invBox"></div><label style="margin-top:10px">Tibares (T$)<input id="f_tibares" value="${esc(s.tibares)}" inputmode="decimal"></label><details class="eqn"><summary>Anotações de equipamento</summary><textarea id="f_equip" placeholder="Coisas que não estão no catálogo, observações…">${esc(s.equip)}</textarea></details></div>
  <div class="div" style="margin:22px 0 4px"><span class="octo"></span></div><div class="box frame"><h3>História</h3><p style="margin:0;color:var(--dim);font-style:italic">${esc(h.txt)}</p><label style="margin-top:12px">Anotações<textarea id="f_notas">${esc(s.notas)}</textarea></label></div>
  ${backupRow()}`;
  renderAtks(id);renderPw(id);renderMg(id);bindSheet(id);
@@ -924,6 +954,7 @@ function renderAtks(id){const s=sheet(id);
 let saveT;
 function bindSheet(id){
  const s=sheet(id),P=$('pFicha'),who=H(id).nome;
+ if(window.OKJ_inv&&$('invBox'))window.OKJ_inv(id);
  const refresh=()=>{
   for(const k of['pv','pm']){const e=$(k+'V');if(!e)continue;const max=num(s[k+'Max']),v=num(s[k]);e.innerHTML=`${v}<small> / ${max}</small>`;$(k+'B').style.width=pct(v,max)+'%'}
   if($('defV'))$('defV').textContent=defesa(s);
@@ -1412,12 +1443,12 @@ $('edOk').onclick=async()=>{const nome=$('edN').value.trim();if(!nome){toast('D�
 {const _rs2=renderSheet;renderSheet=function(id){_rs2(id);const x=H(id);if(!x||x.tipo==='parceiro'||id==='mestre')return;const ks=HEROES.filter(k=>k.dono===id);if(!ks.length)return;
  const box=document.createElement('div');box.className='box frame';box.innerHTML='<h3>Parceiros <small>cartas ligadas a '+esc(x.nome)+'</small></h3><div class="row">'+ks.map(k=>`<a class="btn" href="#${k.id}">${k.estado==='morto'?'✝ ':''}${esc(k.nome)}</a>`).join('')+'</div>';
  const lv=$('pFicha').querySelector('.lvf');if(lv)lv.before(box);else $('pFicha').append(box)}}
-window.OKJ={H,heroes:()=>HEROES,sheet,persist,toast,esc,imgOf,lvOf,num,parseRoll,uploadImg,pattern,tickHaptic,savePref,CONDS,SBU,SBK,
+window.OKJ={attr:(s,a)=>A(s,a),skill:(id,n)=>skillVal(sheet(id),SK.find(x=>x[0]===n)),defesa,renderSheet,explainMg,cur:()=>curId,H,heroes:()=>HEROES,sheet,persist,toast,esc,imgOf,lvOf,num,parseRoll,uploadImg,pattern,tickHaptic,savePref,CONDS,SBU,SBK,
  pref:()=>PREF,me:()=>PREF.me,syncNow:()=>syncNow(),
  iniMod:id=>{const s=sheet(id),k=SK.find(x=>x[0]==='Iniciativa');try{return skillVal(s,k)}catch(e){return 0}},
  pv:id=>{const s=sheet(id);return {pv:num(s.pv),max:num(s.pvMax)}},
  setPV:(id,v)=>{const s=sheet(id);s.pv=v;persist();if(curId===id&&tab==='ficha'&&!typingIn($('pFicha')))renderSheet(id)}};
-{const sc=document.createElement('script');sc.src='mesa.js?v=1';document.body.appendChild(sc)}
+{const sc=document.createElement('script');sc.src='mesa.js?v=2';document.body.appendChild(sc);const si=document.createElement('script');si.src='inventario.js?v=1';document.body.appendChild(si)}
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>

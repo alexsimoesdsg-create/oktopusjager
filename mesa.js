@@ -5,7 +5,7 @@ const O=window.OKJ;if(!O)return;
 const U=O.SBU,K=O.SBK,esc=O.esc,toast=O.toast;
 const $=i=>document.getElementById(i);
 const PREF=O.pref();
-const S={combate:null,revelar:null,pins:{},best:{},diario:{},rol:[],tab:'mapa',secret:[]};
+const S={areas:{},combate:null,revelar:null,mestre:null,mapa:null,pins:{},best:{},diario:{},rol:[],tab:'mapa',secret:[]};
 const isM=()=>!!PREF.mestre;
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const d20=()=>1+Math.floor(Math.random()*20);
@@ -16,15 +16,19 @@ async function api(path,opt){opt=opt||{};const r=await fetch(U+'/rest/v1/'+path,
 const upsert=(t,id,data)=>api(t+'?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{id,data,atualizado:new Date().toISOString()}])});
 const rows=t=>api(t+'?select=id,data,atualizado');
 async function loadAll(first){
- const [est,pins,best,dia,rol]=await Promise.all([rows('t_estado'),rows('t_mapa'),rows('t_bestiario'),rows('t_diario'),api('t_rolagens?select=id,data,criado&order=id.desc&limit=40')]);
- const J=JSON.stringify,old={c:J(S.combate),r:J(S.revelar),p:J(S.pins),b:J(S.best),d:J(S.diario),l:J((S.rol[0]||{}).id)};
- est.forEach(r=>{if(r.id==='combate')S.combate=r.data;if(r.id==='revelar')S.revelar=r.data});
+ let [est,pins,best,dia,rol]=await Promise.all([rows('t_estado'),rows('t_mapa'),rows('t_bestiario'),rows('t_diario'),api('t_rolagens?select=id,data,criado&order=id.desc&limit=40')]);
+ const J=JSON.stringify,old={a:J(S.areas),c:J(S.combate),r:J(S.revelar),p:J(S.pins),b:J(S.best),d:J(S.diario),l:J((S.rol[0]||{}).id)};
+ const oldM=J(S.mestre),oldMap=J(S.mapa);est.forEach(r=>{if(r.id==='combate')S.combate=r.data;if(r.id==='revelar')S.revelar=r.data;if(r.id==='mestre')S.mestre=r.data;if(r.id==='loja'&&window.OKJ_INV){const was=JSON.stringify(r.data);if(was!==loadAll.lj){loadAll.lj=was;window.OKJ_INV.onLoja(r.data);if(S.tab==='loja'&&!first)paintTab()}}});
+ S.mapa=(pins.find(r=>r.id==='config')||{}).data||null;pins=pins.filter(r=>r.id!=='config');
  const pick=a=>{const o={};a.forEach(r=>{if(!r.data.apagado)o[r.id]=r.data});return o};
- S.pins=pick(pins);S.best=pick(best);S.diario=pick(dia);S.rol=rol||[];
- if(first){paintAll();combatChanged();paintReveal();return}
+ S.pins=pick(pins.filter(r=>r.data.tipo!=='area'));S.areas=pick(pins.filter(r=>r.data.tipo==='area'));S.best=pick(best);S.diario=pick(dia);S.rol=rol||[];
+ if(first){paintAll();combatChanged();paintReveal();mestreChanged(null,true);return}
+ if(J(S.mestre)!==oldM)mestreChanged(JSON.parse(oldM||'null'));
+ if(J(S.mapa)!==oldMap&&S.tab==='mapa'){stopMap();paintTab()}
  if(J(S.combate)!==old.c)combatChanged();
  if(J(S.revelar)!==old.r)paintReveal();
  if(J(S.pins)!==old.p)paintPins();
+ if(J(S.areas)!==old.a&&M)M.drawAreas();
  const quiet=!typingInMesa()&&!bEdit&&!dEdit&&!(S.tab==='comb'&&setup)&&!(S.tab==='rev');
  if(quiet&&((S.tab==='best'&&J(S.best)!==old.b)||(S.tab==='diario'&&J(S.diario)!==old.d)||(S.tab==='rol'&&J((S.rol[0]||{}).id)!==old.l)))paintTab()}
 const saveCombate=()=>upsert('t_estado','combate',S.combate).catch(()=>toast('Sem conexão: combate não salvo'));
@@ -35,8 +39,8 @@ let sb=null,rtOk=false;
 async function realtime(){try{const m=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');sb=m.createClient(U,K,{auth:{persistSession:false}});
  const ch=sb.channel('mesa');
  const on=(table,fn)=>ch.on('postgres_changes',{event:'*',schema:'public',table},p=>{try{fn(p.new||{},p)}catch(e){}});
- on('t_estado',r=>{if(r.id==='combate'){const was=S.combate;S.combate=r.data;combatChanged(was)}if(r.id==='revelar'){S.revelar=r.data;paintReveal()}});
- on('t_mapa',r=>{if(r.data&&!r.data.apagado)S.pins[r.id]=r.data;else delete S.pins[r.id];paintPins();if(S.tab==='mapa')paintPinList()});
+ on('t_estado',r=>{if(r.id==='loja'&&window.OKJ_INV){window.OKJ_INV.onLoja(r.data);if(S.tab==='loja')paintTab()}if(r.id==='combate'){const was=S.combate;S.combate=r.data;combatChanged(was)}if(r.id==='revelar'){S.revelar=r.data;paintReveal()}if(r.id==='mestre'){const was=S.mestre;S.mestre=r.data;mestreChanged(was)}});
+ on('t_mapa',r=>{if(r.id==='config'){S.mapa=r.data;if(S.tab==='mapa'&&!$('mesa').hidden){stopMap();paintTab()}return}const bag=r.data&&r.data.tipo==='area'?S.areas:S.pins;if(r.data&&!r.data.apagado)bag[r.id]=r.data;else{delete S.pins[r.id];delete S.areas[r.id]}paintPins();if(M)M.drawAreas()});
  on('t_bestiario',r=>{if(r.data&&!r.data.apagado)S.best[r.id]=r.data;else delete S.best[r.id];if(S.tab==='best')paintTab()});
  on('t_diario',r=>{if(r.data&&!r.data.apagado)S.diario[r.id]=r.data;else delete S.diario[r.id];if(S.tab==='diario')paintTab()});
  on('t_rolagens',r=>{if(!r.id||S.rol.some(x=>x.id===r.id))return;S.rol.unshift(r);S.rol=S.rol.slice(0,40);if(r.data&&r.data.dev!==DEV)toast(`🎲 ${r.data.w?r.data.w+' · ':''}${r.data.l}: ${r.data.t}`);if(S.tab==='rol')paintTab()});
@@ -63,29 +67,52 @@ function paintCombatBanner(){let b=$('cbBan');const c=S.combate;
  const e=c.ordem[c.vez]||{};const mine=e.tipo==='pc'&&e.ref===O.me();b.hidden=false;b.classList.toggle('mine',mine);
  b.innerHTML=`⚔ Rodada ${c.rodada} · <b>${mine?'Sua vez!':'Vez de '+esc(e.nome||'')}</b>`}
 
+/* ---------- quem é o mestre (todos veem) ---------- */
+function myName(){const me=O.me();if(me){const s=O.sheet(me);return (s.jogador||'').trim()||(H(me)||{}).nome||''}return (PREF.nomeMesa||'').trim()}
+function mestreChanged(was,first){const m=S.mestre||{};const mine=m.dev===DEV;
+ if(PREF.mestre&&m.dev&&!mine){PREF.mestre=false;O.savePref();toast('👑 '+m.nome+' assumiu como mestre. Seu modo mestre foi desligado.')}
+ else if(!first&&m.dev&&!mine&&(!was||was.dev!==m.dev))toast(was&&was.dev?`⚠ ${m.nome} tomou o lugar de ${was.nome} como mestre`:`👑 ${m.nome} agora é o mestre da mesa`);
+ else if(!first&&!m.dev&&was&&was.dev&&was.dev!==DEV)toast(`${was.nome} deixou de ser o mestre`);
+ paintMestreTag();if($('mesa'))paintAll()}
+function paintMestreTag(){const m=S.mestre||{},sub=$('mSub');if(sub)sub.innerHTML=`${m.dev?'👑 Mestre: <b>'+esc(m.nome)+'</b>':'Sem mestre agora'} · Você: <u id="mWho">${esc(O.me()&&H(O.me())?H(O.me()).nome:'escolher')}</u>`;
+ let t=$('mestreTag');if(!t){t=document.createElement('div');t.id='mestreTag';t.className='mtag';const nav=document.querySelector('#home .nav');if(nav)nav.after(t)}
+ t.innerHTML=m.dev?`👑 Mestre da mesa: <b>${esc(m.nome)}</b>`:'';t.hidden=!m.dev}
+async function claimMestre(nome){PREF.mestre=true;PREF.nomeMesa=nome;O.savePref();const was=S.mestre;S.mestre={nome,dev:DEV,em:Date.now()};
+ await upsert('t_estado','mestre',S.mestre).catch(()=>toast('Sem conexão'));paintAll();paintMestreTag();toast(was&&was.dev&&was.dev!==DEV?`Você tomou o lugar de ${was.nome}. Todos foram avisados.`:'Você é o mestre. Todos na mesa estão vendo.')}
+async function dropMestre(){PREF.mestre=false;O.savePref();if(S.mestre&&S.mestre.dev===DEV){S.mestre={nome:'',dev:'',em:Date.now()};await upsert('t_estado','mestre',S.mestre).catch(()=>{})}paintAll();paintMestreTag();toast('Modo jogador')}
+
 /* ---------- revelar ---------- */
 let dismissed=(()=>{try{return localStorage.getItem('okj2.rev')||''}catch(e){return ''}})();
-function paintReveal(){let o=$('revO');const r=S.revelar;
- if(!r||!r.id||String(r.id)===dismissed){if(o)o.hidden=true;if(S.tab==='rev')paintTab();return}
+function paintReveal(){let o=$('revO');const r=S.revelar;const forMe=r&&(!r.para||!r.para.length||r.para.includes(O.me()));
+ if(!r||!r.id||String(r.id)===dismissed||!forMe||isM()){if(o)o.hidden=true;if(S.tab==='rev')paintTab();return}
  if(!o){o=document.createElement('div');o.id='revO';o.className='revo';document.body.appendChild(o);o.onclick=e=>{if(e.target.closest('[data-revx]')||e.target===o){dismissed=String(S.revelar&&S.revelar.id);try{localStorage.setItem('okj2.rev',dismissed)}catch(_){}o.hidden=true}}}
  o.hidden=false;o.innerHTML=`<div class="revc">${r.img?`<img src="${esc(r.img)}" alt="">`:''}${r.titulo?`<h3>${esc(r.titulo)}</h3>`:''}${r.texto?`<p>${esc(r.texto).replace(/\n/g,'<br>')}</p>`:''}<button class="btn gold" data-revx>Fechar</button></div>`;
  O.pattern([30,60,30]);if(S.tab==='rev')paintTab()}
 
 /* ---------- painel ---------- */
 function typingInMesa(){const a=document.activeElement;return a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&$('mesa').contains(a)}
-const TABS=[['mapa','Mapa',0],['comb','Combate',0],['rol','Rolagens',0],['diario','Diário',0],['best','Inimigos',1],['rev','Revelar',1]];
+const TABS=[['mapa','Mapa',0],['comb','Combate',0],['loja','Loja',0],['rol','Rolagens',0],['diario','Diário',0],['itens','Itens',1],['best','Inimigos',1],['rev','Revelar',1]];
 function buildShell(){if($('mesa'))return;const d=document.createElement('div');d.id='mesa';d.hidden=true;d.innerHTML=`
  <header class="bar"><button class="btn ic" id="mX" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Mesa<small id="mSub">Mapa, combate e rolagens da campanha</small></h1><button class="btn" id="mMode"></button></header>
  <nav class="mtabs" id="mTabs"></nav><section class="mbody" id="mBody"></section>`;
  document.body.appendChild(d);
  $('mX').onclick=closeMesa;
- $('mMode').onclick=e=>{const b=e.currentTarget;if(isM()){PREF.mestre=false;O.savePref();paintAll();toast('Modo jogador');return}
-  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Toque de novo';b.classList.add('warn');setTimeout(()=>{b.dataset.arm='';paintMode()},3000);return}
-  PREF.mestre=true;O.savePref();b.dataset.arm='';paintAll();toast('Modo mestre ligado')};
+ $('mMode').onclick=()=>{if(isM())return dropMestre();openWho(true)};
+ $('mSub').onclick=e=>{if(e.target.id==='mWho')openWho(false)};
  $('mTabs').onclick=e=>{const b=e.target.closest('button');if(b){S.tab=b.dataset.t;paintAll()}};
  $('mBody').addEventListener('click',onBodyClick);$('mBody').addEventListener('change',onBodyChange)}
+function openWho(asMestre){let D=$('whoD');if(!D){D=document.createElement('dialog');D.id='whoD';document.body.appendChild(D)}
+ const m=S.mestre||{},hs=O.heroes().filter(h=>h.id!=='mestre');
+ D.innerHTML=asMestre?`<div class="dh"><h3 style="font-size:20px">Ser o mestre</h3><button class="btn ic" data-x aria-label="Fechar">✕</button></div>
+  <p class="calc">${m.dev&&m.dev!==DEV?`⚠ <b>${esc(m.nome)}</b> é o mestre agora. Se você continuar, <b>todos na mesa vão ver que você tomou o lugar dele</b>.`:'Todos na mesa vão ver o seu nome como mestre.'}</p>
+  <label>Seu nome<input id="whoN" maxlength="24" value="${esc(PREF.nomeMesa||myName())}" placeholder="Ex.: Alex"></label>
+  <div class="row"><button class="btn gold" id="whoOk">${m.dev&&m.dev!==DEV?'Tomar o lugar':'Sou o mestre'}</button><button class="btn" data-x>Cancelar</button></div>`
+ :`<div class="dh"><h3 style="font-size:20px">Quem é você?</h3><button class="btn ic" data-x aria-label="Fechar">✕</button></div><p class="calc">Assim o app avisa quando for a sua vez e o mestre pode mostrar coisas só para você.</p>
+  <div class="chk">${hs.map(h=>`<button class="pick" data-me="${h.id}"><img src="${esc(O.imgOf(h))}" alt="" style="opacity:${O.me()===h.id?1:.5};filter:none;border-color:${O.me()===h.id?'var(--gold)':'transparent'}"><span>${esc(h.nome)}</span></button>`).join('')}</div>`;
+ D.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('x' in b.dataset)D.close();if(b.id==='whoOk'){const n=$('whoN').value.trim();if(!n){toast('Escreva seu nome');return}D.close();claimMestre(n)}if(b.dataset.me){PREF.me=b.dataset.me;O.savePref();D.close();paintMestreTag();toast('Você é '+H(b.dataset.me).nome)}};
+ D.showModal()}
 function paintMode(){const b=$('mMode');if(!b)return;b.classList.remove('warn');b.className='btn'+(isM()?' gold':'');b.textContent=isM()?'Mestre ✓':'Sou o mestre'}
-function paintAll(){paintCombatBanner();if(!$('mesa'))return;paintMode();if(!isM()&&TABS.find(t=>t[0]===S.tab)[2])S.tab='mapa';
+function paintAll(){paintCombatBanner();paintMestreTag();if(!$('mesa'))return;paintMode();if(!isM()&&TABS.find(t=>t[0]===S.tab)[2])S.tab='mapa';
  $('mTabs').innerHTML=TABS.filter(t=>!t[2]||isM()).map(([k,n])=>`<button class="${S.tab===k?'on':''}" data-t="${k}">${n}</button>`).join('');
  paintTab();paintCombatBanner();paintReveal()}
 function openMesa(t){buildShell();if(t)S.tab=t;$('mesa').hidden=false;document.body.classList.add('mesaon');paintAll();loadAll().catch(()=>toast('Sem conexão com a mesa'))}
@@ -98,7 +125,9 @@ function paintTab(){const B=$('mBody');if(!B||!$('mesa')||$('mesa').hidden)retur
  if(S.tab==='rol')B.innerHTML=rolHTML();
  if(S.tab==='best')B.innerHTML=bestHTML();
  if(S.tab==='diario')B.innerHTML=diarioHTML();
- if(S.tab==='rev')B.innerHTML=revHTML()}
+ if(S.tab==='rev')B.innerHTML=revHTML();
+ const IV=window.OKJ_INV;if(S.tab==='loja')B.innerHTML=IV?IV.lojaHTML():'<div class="empty"><b>Carregando…</b></div>';if(S.tab==='itens')B.innerHTML=IV?IV.mestreHTML():''}
+window.OKJ_mesaPaint=()=>{if(S.tab==='loja'||S.tab==='itens')paintTab()};
 
 /* ----- combate (HTML) ----- */
 let setup=null;
@@ -155,15 +184,16 @@ function diarioHTML(){const ds=Object.entries(S.diario).sort((a,b)=>(b[1].n||0)-
  return `${isM()?'<div class="row" style="margin-bottom:10px"><button class="btn gold" data-dnew>+ Registrar sessão</button></div>':''}${ds.length?ds.map(([id,d])=>`<article class="mbox ses"><h3>${d.n?'Sessão '+d.n+' · ':''}${esc(d.ti||'Sem título')}<small>${d.dt?new Date(d.dt+'T12:00').toLocaleDateString('pt-BR'):''}</small></h3>${d.re?`<p>${esc(d.re).replace(/\n/g,'<br>')}</p>`:''}${d.te||d.xp?`<p class="calc">${d.te?'💰 '+esc(d.te):''}${d.te&&d.xp?' · ':''}${d.xp?'⭐ '+esc(d.xp):''}</p>`:''}${isM()?`<button class="btn" data-dedit="${id}">Editar</button>`:''}</article>`).join(''):'<div class="empty"><b>Nenhuma sessão registrada</b><p>O resumo de cada sessão fica aqui para a mesa relembrar.</p></div>'}`}
 
 /* ----- revelar ----- */
-let rv={img:'',titulo:'',texto:''};
+let rv={img:'',titulo:'',texto:'',para:[]};
 function revHTML(){const r=S.revelar;
- return `${r&&r.id?`<div class="mbox live"><h3>Mostrando agora</h3>${r.img?`<img class="rvp" src="${esc(r.img)}" alt="">`:''}<p><b>${esc(r.titulo||'')}</b> ${esc(r.texto||'')}</p><button class="btn red" data-rhide>Esconder de todos</button></div>`:''}
+ return `${r&&r.id?`<div class="mbox live"><h3>Mostrando agora <small>${r.para&&r.para.length?'só para '+r.para.map(i=>esc((H(i)||{}).nome||'')).join(', '):'para todos'}</small></h3>${r.img?`<img class="rvp" src="${esc(r.img)}" alt="">`:''}<p><b>${esc(r.titulo||'')}</b> ${esc(r.texto||'')}</p><button class="btn red" data-rhide>Esconder de todos</button></div>`:''}
  <div class="mbox"><h3>Mostrar para os jogadores <small>abre na tela de todo mundo</small></h3>
  <div class="bimg">${rv.img?`<img src="${esc(rv.img)}" alt="">`:'<i>🖼</i>'}<label class="btn" for="rFile">Escolher imagem</label><input type="file" id="rFile" accept="image/*" hidden>${rv.img?'<button class="btn ghost" data-rclr>Tirar imagem</button>':''}</div>
  <label>Título <small>opcional</small><input id="rTi" value="${esc(rv.titulo)}" maxlength="60" placeholder="Ex.: Uma carta lacrada"></label>
  <label>Texto <small>opcional</small><textarea id="rTx" placeholder="Ex.: “Encontrem-me na Baía das Cinzas à meia-noite.”">${esc(rv.texto)}</textarea></label>
  ${Object.keys(S.best).length?`<p class="calc">Ou mostre um inimigo:</p><div class="row">${Object.entries(S.best).map(([id,b])=>`<button class="btn" data-rbest="${id}">${esc(b.nome)}</button>`).join('')}</div>`:''}
- <button class="btn gold big" data-rshow>Mostrar para todos</button></div>`}
+ <p class="olab">Para quem?</p><div class="chk">${[{id:'',nome:'Todos'},...O.heroes().filter(h=>h.id!=='mestre'&&h.estado!=='morto')].map(h=>`<button class="pick tgt${(h.id?rv.para.includes(h.id):!rv.para.length)?' on':''}" data-rto="${h.id}">${h.id?`<img src="${esc(O.imgOf(h))}" alt="">`:'<i class="all">👥</i>'}<span>${esc(h.nome)}</span></button>`).join('')}</div>
+ <button class="btn gold big" data-rshow>${rv.para.length?'Mostrar só para '+rv.para.map(i=>esc((H(i)||{}).nome||'')).join(', '):'Mostrar para todos'}</button></div>`}
 
 /* ----- eventos ----- */
 async function upload(file,prefix){const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)});
@@ -176,7 +206,7 @@ function onBodyChange(e){const t=e.target,c=S.combate;
  else if(t.id==='bFile'&&t.files[0]){bEdit.d=Object.assign(bEdit.d,readBest());toast('Enviando imagem…');upload(t.files[0],'b'+rid()).then(u=>{bEdit.d.img=u;paintTab()}).catch(()=>toast('Não deu para enviar a imagem'))}
  else if(t.id==='rFile'&&t.files[0]){rv.titulo=$('rTi').value;rv.texto=$('rTx').value;toast('Enviando imagem…');upload(t.files[0],'r'+rid()).then(u=>{rv.img=u;paintTab()}).catch(()=>toast('Não deu para enviar a imagem'))}}
 const readBest=()=>({nome:$('bN').value.trim(),pv:+$('bPV').value||0,def:+$('bDef').value||0,ini:+$('bIni').value||0,nd:$('bND').value.trim(),at:$('bAt').value,no:$('bNo').value});
-function onBodyClick(e){const b=e.target.closest('button');if(!b)return;const d=b.dataset,c=S.combate;
+function onBodyClick(e){const b=e.target.closest('button');if(!b)return;const IV=window.OKJ_INV;if(IV&&S.tab==='loja'&&IV.lojaClick(e,paintTab))return;if(IV&&S.tab==='itens'&&IV.mestreClick(e))return;const d=b.dataset,c=S.combate;
  if(d.fq){setup.foes[d.fq]=Math.max(0,(setup.foes[d.fq]||0)+(+d.d));paintTab()}
  else if('cstart' in d)startCombat();
  else if('cnext' in d)step(1);else if('cprev' in d)step(-1);
@@ -198,17 +228,35 @@ function onBodyClick(e){const b=e.target.closest('button');if(!b)return;const d=
  else if('dsave' in d){const x={n:+$('dNum').value||0,dt:$('dDt').value,ti:$('dTi').value.trim(),re:$('dRe').value,te:$('dTe').value,xp:$('dXp').value};const id=dEdit.id||'s'+rid();S.diario[id]=x;upsert('t_diario',id,x).then(()=>toast('Sessão salva')).catch(()=>toast('Sem conexão'));dEdit=null;paintTab()}
  else if('ddel' in d){const id=dEdit.id;upsert('t_diario',id,Object.assign({},S.diario[id],{apagado:true}));delete S.diario[id];dEdit=null;paintTab()}
  else if('rclr' in d){rv.img='';paintTab()}
- else if(d.rbest){const bb=S.best[d.rbest];rv={img:bb.img||'',titulo:bb.nome,texto:''};paintTab()}
- else if('rshow' in d){rv.titulo=$('rTi').value.trim();rv.texto=$('rTx').value.trim();if(!rv.img&&!rv.titulo&&!rv.texto){toast('Escolha uma imagem ou escreva algo');return}S.revelar=Object.assign({id:Date.now()},rv);dismissed=String(S.revelar.id);saveRevelar();rv={img:'',titulo:'',texto:''};paintTab();toast('Mostrando para todos')}
+ else if(d.rbest){const bb=S.best[d.rbest];rv=Object.assign(rv,{img:bb.img||'',titulo:bb.nome,texto:''});paintTab()}
+ else if('rshow' in d){rv.titulo=$('rTi').value.trim();rv.texto=$('rTx').value.trim();if(!rv.img&&!rv.titulo&&!rv.texto){toast('Escolha uma imagem ou escreva algo');return}S.revelar=Object.assign({id:Date.now()},rv);dismissed=String(S.revelar.id);saveRevelar();const who=rv.para.length?rv.para.map(i=>(H(i)||{}).nome).join(', '):'todos';rv={img:'',titulo:'',texto:'',para:[]};paintTab();toast('Mostrando para '+who)}
+ else if(d.rto!==undefined){rv.titulo=$('rTi').value;rv.texto=$('rTx').value;if(!d.rto)rv.para=[];else rv.para=rv.para.includes(d.rto)?rv.para.filter(x=>x!==d.rto):[...rv.para,d.rto];paintTab()}
  else if('rhide' in d){S.revelar={id:0};saveRevelar();paintTab()}}
 
 /* ---------- mapa 2.5D ---------- */
-const MAP={W:10.66,H:8,scale:.55,src:'mapa.webp',alt:'altura.webp',nrm:'normal.webp'};
+const MAP={W:10.66,H:8,scale:.55,src:'',alt:'',nrm:''};
+const RELEVOS=[['0','Plano'],['.3','Suave'],['.55','Médio'],['.85','Forte']];
 let M=null,pinSel=null,pinEdit=false;
-function paintMap(){const B=$('mBody');
- if(!M||!B.querySelector('#mapWrap')){B.innerHTML=`<div id="mapWrap"><canvas id="mapC"></canvas><div id="pins"></div><div class="mapui"><div class="mhint" id="mHint">Arraste para mover · pinça para aproximar e girar</div>${isM()?`<button class="btn ${pinEdit?'gold':''}" id="pinMode">${pinEdit?'Toque no mapa para marcar':'+ Marcar local'}</button>`:''}</div><div class="pinbox" id="pinBox" hidden></div><div class="mload" id="mLoad">Carregando mapa…</div></div>`;startMap()}
+function paintMap(){const B=$('mBody');const cfg=S.mapa;
+ if(!cfg||!cfg.img){stopMap();B.innerHTML=isM()?`<div class="empty"><b>Nenhum mapa na mesa</b><p>Envie o mapa da campanha. O app separa os nomes do terreno e cria o relevo 2.5D sozinho.</p><label class="btn gold big" for="mapFile">Enviar mapa</label><input type="file" id="mapFile" accept="image/*" hidden><p class="calc">Use a maior resolução que tiver (ideal: 2000 px ou mais de largura).</p></div>`:'<div class="empty"><b>Sem mapa ainda</b><p>Quando o mestre colocar o mapa da campanha, ele aparece aqui.</p></div>';
+  const f=$('mapFile');if(f)f.onchange=e=>{if(e.target.files[0])sendMap(e.target.files[0])};return}
+ MAP.src=cfg.img;MAP.alt=cfg.alt;MAP.nrm=cfg.nrm;MAP.scale=cfg.scale!=null?+cfg.scale:.55;MAP.W=10.66;MAP.H=10.66*(cfg.h||800)/(cfg.w||1066);
+ if(!M||!B.querySelector('#mapWrap')){B.innerHTML=`<div id="mapWrap"><canvas id="mapC"></canvas><div id="pins"></div><div class="mapui"><div class="mhint" id="mHint">Arraste para mover · pinça para aproximar e girar</div>${isM()?`<div class="mtools"><select id="relevo" aria-label="Relevo">${RELEVOS.map(([v,n])=>`<option value="${v}"${+v===MAP.scale?' selected':''}>Relevo: ${n}</option>`).join('')}</select><label class="btn" for="mapFile">Trocar mapa</label><input type="file" id="mapFile" accept="image/*" hidden><button class="btn ${pinEdit?'gold':''}" id="pinMode">${pinEdit?'Toque no mapa para marcar':'+ Marcar local'}</button><button class="btn" id="areaMode">+ Dividir área</button></div>`:''}</div><div class="adraw" id="aDraw" hidden><span id="aInfo">Toque nos cantos da área, em volta</span><button class="btn" id="aUndo">Desfazer</button><button class="btn gold" id="aDone">Concluir</button><button class="btn ghost" id="aCancel">Cancelar</button></div><svg id="aSvg" class="asvg"></svg><div class="pinbox" id="pinBox" hidden></div><div class="mload" id="mLoad">Carregando mapa…</div></div>`;startMap()}
  else{paintPins();const pm=$('pinMode');if(pm){pm.className='btn'+(pinEdit?' gold':'');pm.textContent=pinEdit?'Toque no mapa para marcar':'+ Marcar local'}}
- const pm=$('pinMode');if(pm)pm.onclick=()=>{pinEdit=!pinEdit;paintMap()}}
+ const pm=$('pinMode');if(pm)pm.onclick=()=>{pinEdit=!pinEdit;aPts=null;paintMap();paintDraw()};
+ const am=$('areaMode');if(am)am.onclick=()=>{pinEdit=false;aPts=[];paintMap();paintDraw()};
+ if($('aUndo')){$('aUndo').onclick=()=>{aPts&&aPts.pop();paintDraw()};$('aCancel').onclick=()=>{aPts=null;paintDraw()};$('aDone').onclick=()=>{if(!aPts||aPts.length<3){toast('Toque pelo menos 3 pontos');return}areaSel={id:null,d:{tipo:'area',pts:aPts.map(q=>[+q[0].toFixed(4),+q[1].toFixed(4)]),nome:'',nota:'',cor:ACORES[Object.keys(S.areas).length%ACORES.length],rev:true}};aPts=null;paintDraw();openArea(true)}}
+ const rl=$('relevo');if(rl)rl.onchange=()=>{S.mapa=Object.assign({},S.mapa,{scale:+rl.value});upsert('t_mapa','config',S.mapa);stopMap();paintTab()};
+ const mf=$('mapFile');if(mf)mf.onchange=e=>{if(e.target.files[0])sendMap(e.target.files[0])}}
+async function sendMap(file){const B=$('mBody');stopMap();B.innerHTML='<div class="empty"><b>Preparando o mapa…</b><p id="mapStep">Lendo a imagem</p></div>';const st=t=>{const e=$('mapStep');if(e)e.textContent=t};
+ try{const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)});
+  st('Separando nomes do terreno e criando o relevo…');await new Promise(r=>setTimeout(r,60));if(!window.gerarRelevo)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='relevo.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
+  const rel=window.gerarRelevo(im);
+  st('Enviando…');const mx=2400,s2=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s2);c.height=Math.round(im.naturalHeight*s2);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  const blob=(cv,t,q)=>new Promise(r=>cv.toBlob(b=>{if(b&&b.type===t)r(b);else cv.toBlob(r,'image/jpeg',.88)},t,q));
+  const id=rid();const [u1,u2,u3]=await Promise.all([O.uploadImg(await blob(c,'image/webp',.88),'mapa-'+id),O.uploadImg(await new Promise(r=>rel.alt.toBlob(r,'image/png')),'alt-'+id),O.uploadImg(await new Promise(r=>rel.nrm.toBlob(r,'image/png')),'nrm-'+id)]);
+  S.mapa={img:u1,alt:u2,nrm:u3,w:c.width,h:c.height,scale:.55,em:Date.now()};await upsert('t_mapa','config',S.mapa);toast('Mapa pronto!');paintTab()}
+ catch(e){toast('Não deu para preparar o mapa');S.tab==='mapa'&&paintTab()}}
 function paintPinList(){}
 async function startMap(){
  let THREE,MC;try{THREE=await import('three');MC=(await import('three/addons/controls/MapControls.js')).MapControls}catch(e){$('mLoad').textContent='Não deu para carregar o mapa 3D (sem internet?)';return}
@@ -218,7 +266,13 @@ async function startMap(){
  const cam=new THREE.PerspectiveCamera(42,1,.1,100);cam.position.set(0,8.2,6.4);
  const ld=new THREE.TextureLoader();const load=u=>new Promise((res,rej)=>ld.load(u,res,undefined,rej));
  let tex,alt,nrm;try{[tex,alt,nrm]=await Promise.all([load(MAP.src),load(MAP.alt),load(MAP.nrm)])}catch(e){$('mLoad').textContent='Não deu para carregar a imagem do mapa';return}
- tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=R.capabilities.getMaxAnisotropy();
+ const baseImg=tex.image;tex.dispose();const acv=document.createElement('canvas');acv.width=baseImg.width;acv.height=baseImg.height;const ag=acv.getContext('2d');
+ tex=new THREE.CanvasTexture(acv);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=R.capabilities.getMaxAnisotropy();
+ const drawAreas=()=>{ag.drawImage(baseImg,0,0);const W=acv.width,Hh=acv.height,lw=Math.max(2,W/500);
+  Object.entries(S.areas).filter(([,a])=>isM()||a.rev).forEach(([id,a])=>{if(!a.pts||a.pts.length<3)return;const sel=areaSel&&areaSel.id===id;ag.beginPath();a.pts.forEach(([u,v],i)=>i?ag.lineTo(u*W,v*Hh):ag.moveTo(u*W,v*Hh));ag.closePath();
+   if(sel){ag.fillStyle=a.cor+'55';ag.fill()}ag.setLineDash(sel?[]:[lw*4,lw*3]);ag.lineWidth=sel?lw*2:lw;ag.strokeStyle=a.cor+(sel?'ff':'cc');ag.stroke()});
+  ag.setLineDash([]);tex.needsUpdate=true};
+ drawAreas();
  const geo=new THREE.PlaneGeometry(MAP.W,MAP.H,480,360);geo.rotateX(-Math.PI/2);
  const mat=new THREE.MeshStandardMaterial({map:tex,displacementMap:alt,displacementScale:MAP.scale,normalMap:nrm,normalScale:new THREE.Vector2(1.4,1.4),roughness:.92,metalness:0});
  const mesh=new THREE.Mesh(geo,mat);scene.add(mesh);
@@ -233,13 +287,17 @@ async function startMap(){
  const pick=(cx,cy)=>{const r=cv.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1),cam);let y=.15,p=new THREE.Vector3();for(let i=0;i<4;i++){const pl=new THREE.Plane(new THREE.Vector3(0,1,0),-y);if(!ray.ray.intersectPlane(pl,p))return null;const u=p.x/MAP.W+.5,v=p.z/MAP.H+.5;if(u<0||u>1||v<0||v>1)return null;y=hAt(u,v)}return {u:p.x/MAP.W+.5,v:p.z/MAP.H+.5}};
  let down=null;cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:e.timeStamp}});
  cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>7||e.timeStamp-down.t>500)return;
-  if(pinEdit&&isM()){const p=pick(e.clientX,e.clientY);if(p){pinSel={id:null,d:{u:p.u,v:p.v,nome:'',nota:'',img:'',rev:false}};openPin(true)}}else closePin()});
+  const p=pick(e.clientX,e.clientY);
+  if(aPts&&isM()){if(p){aPts.push([p.u,p.v]);paintDraw()}return}
+  if(pinEdit&&isM()){if(p){pinSel={id:null,d:{u:p.u,v:p.v,nome:'',nota:'',img:'',rev:false}};openPin(true)}return}
+  const hit=p&&Object.entries(S.areas).filter(([,a])=>isM()||a.rev).find(([,a])=>inPoly(p.u,p.v,a.pts));
+  if(hit){areaSel={id:hit[0],d:Object.assign({},hit[1])};openArea(false)}else{closePin();if(areaSel){areaSel=null;M.drawAreas()}}});
  let framed=false;const resize=()=>{const w=wrap.clientWidth,h=wrap.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();if(!framed&&w&&h){framed=true;const vf=cam.fov*Math.PI/180,hf=2*Math.atan(Math.tan(vf/2)*cam.aspect),d=Math.min(15,Math.max(MAP.H*.62/Math.tan(vf/2),MAP.W*.5/Math.tan(hf/2))*.92);cam.position.set(0,d*.8,d*.6);ctl.target.set(0,0,0);ctl.update()}};
  const ro=new ResizeObserver(resize);ro.observe(wrap);resize();
  const v=new THREE.Vector3();let raf=0;
  const loop=()=>{raf=requestAnimationFrame(loop);ctl.update();R.render(scene,cam);
-  const r=wrap.clientWidth,h=wrap.clientHeight;document.querySelectorAll('#pins .pin').forEach(el=>{const p=S.pins[el.dataset.id];if(!p)return;v.copy(toW(p.u,p.v)).project(cam);const vis=v.z<1&&Math.abs(v.x)<1.1&&Math.abs(v.y)<1.1;el.style.display=vis?'':'none';if(vis)el.style.transform=`translate(${(v.x*.5+.5)*r}px,${(-v.y*.5+.5)*h}px)`})};
- M={R,scene,cam,ctl,ro,stop:()=>{cancelAnimationFrame(raf);ro.disconnect();ctl.dispose();R.dispose();geo.dispose();mat.dispose();tex.dispose();alt.dispose();nrm.dispose()}};
+  const r=wrap.clientWidth,h=wrap.clientHeight;document.querySelectorAll('#pins .pin').forEach(el=>{const p=S.pins[el.dataset.id];if(!p)return;v.copy(toW(p.u,p.v)).project(cam);const vis=v.z<1&&Math.abs(v.x)<1.1&&Math.abs(v.y)<1.1;el.style.display=vis?'':'none';if(vis)el.style.transform=`translate(${(v.x*.5+.5)*r}px,${(-v.y*.5+.5)*h}px)`});if(aPts)paintDraw()};
+ M={drawAreas,toScreen:(u,vv)=>{v.copy(toW(u,vv)).project(cam);return v.z<1?[(v.x*.5+.5)*wrap.clientWidth,(-v.y*.5+.5)*wrap.clientHeight]:null},R,scene,cam,ctl,ro,stop:()=>{cancelAnimationFrame(raf);ro.disconnect();ctl.dispose();R.dispose();geo.dispose();mat.dispose();tex.dispose();alt.dispose();nrm.dispose()}};
  $('mLoad').remove();paintPins();loop();
  setTimeout(()=>{const hh=$('mHint');if(hh)hh.style.opacity=0},5000)}
 function stopMap(){if(M){M.stop();M=null}}
@@ -255,6 +313,19 @@ function openPin(edit){const B=$('pinBox');if(!B||!pinSel)return;const p=pinSel.
  $('pC').onclick=closePin;if($('pE'))$('pE').onclick=()=>openPin(true);
  if($('pV'))$('pV').onclick=()=>{S.revelar={id:Date.now(),img:p.img||'',titulo:p.nome,texto:p.nota||''};dismissed=String(S.revelar.id);saveRevelar();toast('Mostrando '+p.nome+' para todos')}}
 function closePin(){const B=$('pinBox');if(B)B.hidden=true;pinSel=null}
+let aPts=null,areaSel=null;const ACORES=['#e0473a','#dba64f','#3dbdff','#3dffb5','#a64dff','#ff7ad9','#ffffff'];
+function inPoly(x,y,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [xi,yi]=pts[i],[xj,yj]=pts[j];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c}return c}
+function paintDraw(){const d=$('aDraw'),g=$('aSvg');if(!d||!g)return;d.hidden=!aPts;if(!aPts||!M){g.innerHTML='';return}
+ $('aInfo').textContent=aPts.length?aPts.length+' ponto(s). Continue em volta da área.':'Toque nos cantos da área, em volta dela';
+ const sp=aPts.map(([u,v])=>M.toScreen(u,v)).filter(Boolean);g.innerHTML=sp.length?`<polyline points="${sp.map(q=>q.join(',')).join(' ')}${sp.length>2?' '+sp[0].join(','):''}" fill="#dba64f33" stroke="#dba64f" stroke-width="2" stroke-dasharray="6 4"/>${sp.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="5" fill="#dba64f"/>`).join('')}`:''}
+function openArea(edit){const B=$('pinBox');if(!B||!areaSel)return;const a=areaSel.d;B.hidden=false;if(M)M.drawAreas();
+ if(edit&&isM()){B.innerHTML=`<h3>${areaSel.id?'Editar área':'Nova área'}</h3><label>Nome<input id="aN" value="${esc(a.nome)}" maxlength="40" placeholder="Ex.: Reino de Trotsky"></label><label>Descrição<textarea id="aT" placeholder="Quem governa, o que tem lá…">${esc(a.nota)}</textarea></label><p class="olab">Cor</p><div class="sw" id="aC">${ACORES.map(c=>`<button type="button" style="--c:${c}" data-c="${c}" aria-pressed="${c===a.cor}"></button>`).join('')}</div><label class="tg"><input type="checkbox" id="aR" ${a.rev?'checked':''}> Jogadores podem ver</label><div class="row"><button class="btn gold" id="aS">Salvar</button><button class="btn" id="aX">Cancelar</button>${areaSel.id?'<button class="btn ghost" id="aDel">Apagar</button>':''}</div>`;
+  $('aC').onclick=e=>{const b=e.target.closest('button');if(!b)return;a.cor=b.dataset.c;$('aC').querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b))};
+  $('aS').onclick=()=>{a.nome=$('aN').value.trim()||'Área';a.nota=$('aT').value;a.rev=$('aR').checked;const id=areaSel.id||'a'+rid();S.areas[id]=a;areaSel={id,d:a};upsert('t_mapa',id,a).catch(()=>toast('Sem conexão'));openArea(false);toast('Área salva')};
+  $('aX').onclick=()=>{closePin();areaSel=null;M&&M.drawAreas()};
+  if($('aDel'))$('aDel').onclick=()=>{upsert('t_mapa',areaSel.id,Object.assign({},a,{apagado:true}));delete S.areas[areaSel.id];areaSel=null;closePin();M&&M.drawAreas()};return}
+ B.innerHTML=`<h3><i class="adot" style="background:${esc(a.cor)}"></i>${esc(a.nome)}${isM()&&!a.rev?' <small>(escondida)</small>':''}</h3>${a.nota?`<p>${esc(a.nota).replace(/\n/g,'<br>')}</p>`:''}<div class="row">${isM()?'<button class="btn" id="aE">Editar</button>':''}<button class="btn" id="aX">Fechar</button></div>`;
+ $('aX').onclick=()=>{closePin();areaSel=null;M&&M.drawAreas()};if($('aE'))$('aE').onclick=()=>openArea(true)}
 
 /* ---------- entrada ---------- */
 window.OKJ_openMesa=openMesa;
