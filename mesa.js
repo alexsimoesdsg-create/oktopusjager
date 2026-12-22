@@ -121,7 +121,7 @@ function closeMesa(){$('mesa').hidden=true;document.body.classList.remove('mesao
 function paintTab(){const B=$('mBody');if(!B||!$('mesa')||$('mesa').hidden)return;B.className='mbody t-'+S.tab;
  if(S.tab!=='mapa')stopMap();
  if(S.tab==='mapa')return paintMap();
- if(S.tab==='comb')B.innerHTML=combatHTML();
+ if(S.tab==='comb'){B.innerHTML=combatHTML();requestAnimationFrame(arenaFX)}
  if(S.tab==='rol')B.innerHTML=rolHTML();
  if(S.tab==='best')B.innerHTML=bestHTML();
  if(S.tab==='diario')B.innerHTML=diarioHTML();
@@ -139,8 +139,9 @@ function combatHTML(){const c=S.combate;
   return `<div class="mbox"><h3>Começar combate</h3><p class="calc">1. Marque quem luta</p><div class="chk">${hs.map(h=>`<label class="pick"><input type="checkbox" data-cpick="${h.id}" ${setup.cards[h.id]?'checked':''}><img src="${esc(O.imgOf(h))}" alt=""><span>${esc(h.nome)}</span></label>`).join('')}</div>
   <p class="calc">2. Escolha os inimigos (crie na aba Inimigos)</p>${bs.length?`<div class="foes">${bs.map(([id,b])=>`<div class="foe">${b.img?`<img src="${esc(b.img)}" alt="">`:'<i>☠</i>'}<span>${esc(b.nome)}<small>PV ${b.pv||0} · Def ${b.def||0}</small></span><div class="stp"><button data-fq="${id}" data-d="-1">−</button><b>${setup.foes[id]||0}</b><button data-fq="${id}" data-d="1">+</button></div></div>`).join('')}</div>`:'<p class="calc">Nenhum inimigo criado ainda.</p>'}
   <button class="btn gold big" data-cstart>⚔ Rolar iniciativa e começar</button><p class="calc">O app rola 1d20 + Iniciativa de cada um. Você pode corrigir os números depois.</p></div>`}
+ if(cview==='arena')return arenaHTML(c);
  const cur=c.ordem[c.vez]||{};
- return `<div class="ctop"><div><small>Rodada</small><b>${c.rodada}</b></div><div class="cnow"><small>Agora</small><b>${esc(cur.nome||'')}</b></div></div>
+ return `<div class="vtog"><button data-cview="arena">🃏 Arena</button><button class="on" data-cview="lista">☰ Lista</button></div><div class="ctop"><div><small>Rodada</small><b>${c.rodada}</b></div><div class="cnow"><small>Agora</small><b>${esc(cur.nome||'')}</b></div></div>
  ${isM()?`<div class="row cbtn"><button class="btn" data-cprev>‹ Voltar</button><button class="btn gold" data-cnext>Próximo turno ›</button></div>`:''}
  <ol class="ini">${c.ordem.map((e,i)=>{const p=entryPV(e),dead=!alive(e),me=e.tipo==='pc'&&e.ref===O.me();const x=e.tipo==='pc'?H(e.ref):null;const img=x?O.imgOf(x):e.img;
   const hp=e.tipo==='pc'||isM()?`<span class="hp">PV ${p.pv}/${p.max}</span>`:`<span class="hp w">${healthWord(e)}</span>`;
@@ -148,6 +149,47 @@ function combatHTML(){const c=S.combate;
   ${(e.cond||[]).length?`<div class="cds">${e.cond.map((k,j)=>`<span class="cd">${esc(k.n)}${k.ate?` · até rodada ${k.ate}`:''}${isM()?` <button data-cdx="${e.k}:${j}" aria-label="Tirar">×</button>`:''}</span>`).join('')}</div>`:''}
   ${isM()?`<div class="iact"><button data-hp="${e.k}" data-d="-5">−5</button><button data-hp="${e.k}" data-d="-1">−1</button><button data-hp="${e.k}" data-d="1">+1</button><button data-hp="${e.k}" data-d="5">+5</button><select data-cadd="${e.k}"><option value="">+ condição</option>${O.CONDS.map(n=>`<option>${n}</option>`).join('')}</select><select data-cdur="${e.k}"><option value="1">1 rodada</option><option value="2">2 rodadas</option><option value="3">3 rodadas</option><option value="0">cena</option></select>${e.tipo==='npc'?`<button data-crm="${e.k}" aria-label="Tirar do combate">🗑</button>`:''}</div>`:''}</li>`}).join('')}</ol>
  ${isM()?`<div class="row" style="margin-top:12px"><button class="btn" data-csort>Reordenar pela iniciativa</button><button class="btn red" data-cend>Encerrar combate</button></div>${Object.keys(S.best).length?`<div class="mbox"><h3>Chamar reforço</h3><div class="row">${Object.entries(S.best).map(([id,b])=>`<button class="btn" data-cadd1="${id}">+ ${esc(b.nome)}</button>`).join('')}</div></div>`:''}`:''}`}
+/* ----- arena de cartas (visual imersivo do combate) ----- */
+let cview='arena',arSel=null,arPrev={},arTurn='';
+function arCard(e,i,c){const p=entryPV(e),x=e.tipo==='pc'?H(e.ref):null,img=x?O.imgOf(x):e.img,dead=x&&x.estado==='morto',down=!dead&&p.max>0&&p.pv<=0,now=i===c.vez,me=e.tipo==='pc'&&e.ref===O.me();
+ const pct=p.max?Math.max(0,Math.min(100,p.pv/p.max*100)):0,showN=e.tipo==='pc'||isM();
+ return `<button class="acard ${e.tipo}${now?' now':''}${dead?' dead':''}${down?' down':''}${me?' me':''}${arSel===e.k?' sel':''}" data-ak="${e.k}" style="--i:${i}">
+  <div class="aimg">${img?`<img src="${esc(img)}" alt="">`:'<i>☠</i>'}${dead?'<span class="atag">CAIU</span>':down?`<span class="atag">${e.tipo==='pc'?'CAÍDO':'DERROTADO'}</span>`:''}<b class="aini">${e.ini}</b></div>
+  <span class="anm">${esc(e.nome)}</span>
+  <div class="ahp"><i style="width:${pct}%;--h:${pct>50?'#5fd068':pct>25?'#e8b23a':'#e0473a'}"></i></div>
+  <small>${showN?(p.max?`${p.pv}/${p.max}`:'—'):esc(healthWord(e))}${(e.cond||[]).length?' · '+esc(e.cond.map(k=>k.n).join(', ')):''}</small></button>`}
+function arenaHTML(c){const cur=c.ordem[c.vez]||{},foes=[],pcs=[];c.ordem.forEach((e,i)=>(e.tipo==='pc'?pcs:foes).push([e,i]));
+ const sel=arSel&&c.ordem.find(e=>e.k===arSel);
+ const myTurn=cur.tipo==='pc'&&cur.ref===O.me();
+ return `<div class="vtog"><button class="on" data-cview="arena">🃏 Arena</button><button data-cview="lista">☰ Lista</button></div>
+ <div class="arena${myTurn?' myturn':''}">
+  <div class="atop"><span>Rodada <b>${c.rodada}</b></span><span class="avez">${myTurn?'⚔ SUA VEZ':'Vez de <b>'+esc(cur.nome||'')+'</b>'}</span></div>
+  <div class="arow foes" style="--n:${foes.length}">${foes.map(([e,i])=>arCard(e,i,c)).join('')||'<p class="calc">Sem inimigos</p>'}</div>
+  <div class="avs"><span>⚔</span></div>
+  <div class="arow pcs" style="--n:${pcs.length}">${pcs.map(([e,i])=>arCard(e,i,c)).join('')}</div>
+  <div class="asplash" id="aSplash"></div><div class="afx" id="aFx"></div>
+ </div>
+ ${sel?arPanel(sel):`<p class="calc acen">${isM()?'Toque numa carta para mudar PV e condições.':'Toque numa carta para ver detalhes.'}</p>`}
+ ${isM()?`<div class="row cbtn"><button class="btn" data-cprev>‹ Voltar</button><button class="btn gold big" data-cnext>Próximo turno ›</button></div><div class="row" style="margin-top:8px"><button class="btn red" data-cend>Encerrar combate</button></div>`:''}`}
+function arPanel(e){const p=entryPV(e);
+ return `<div class="mbox apanel"><h3>${esc(e.nome)} <small>${e.tipo==='pc'||isM()?`PV ${p.pv}/${p.max}`:esc(healthWord(e))}${e.def&&isM()?' · Def '+e.def:''}</small></h3>
+ ${(e.cond||[]).length?`<div class="cds">${e.cond.map((k,j)=>`<span class="cd">${esc(k.n)}${k.ate?` · até rodada ${k.ate}`:''}${isM()?` <button data-cdx="${e.k}:${j}" aria-label="Tirar">×</button>`:''}</span>`).join('')}</div>`:''}
+ ${isM()?`<div class="iact"><button data-hp="${e.k}" data-d="-10">−10</button><button data-hp="${e.k}" data-d="-5">−5</button><button data-hp="${e.k}" data-d="-1">−1</button><button data-hp="${e.k}" data-d="1">+1</button><button data-hp="${e.k}" data-d="5">+5</button><button data-hp="${e.k}" data-d="10">+10</button></div>
+ <div class="row"><select data-cadd="${e.k}"><option value="">+ condição</option>${O.CONDS.map(n=>`<option>${n}</option>`).join('')}</select><select data-cdur="${e.k}"><option value="1">1 rodada</option><option value="2">2 rodadas</option><option value="3">3 rodadas</option><option value="0">cena</option></select></div>`:''}
+ <div class="row"><button class="btn ghost" data-asel="">Fechar</button></div></div>`}
+function arTone(f,dur,type,vol){try{const A=arTone.A||(arTone.A=new (window.AudioContext||window.webkitAudioContext)()),t=A.currentTime,o=A.createOscillator(),g=A.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,f*.4),t+dur);g.gain.setValueAtTime(vol||.2,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(A.destination);o.start(t);o.stop(t+dur+.05)}catch(e){}}
+function arenaFX(){const c=S.combate,A=document.querySelector('.arena');if(!c||!c.ativo||!A){arPrev={};return}
+ const fx=$('aFx');
+ c.ordem.forEach(e=>{const p=entryPV(e),old=arPrev[e.k];arPrev[e.k]=p.pv;if(old==null||old===p.pv)return;
+  const el=A.querySelector(`[data-ak="${e.k}"]`);if(!el||!fx)return;const r=el.getBoundingClientRect(),R=A.getBoundingClientRect(),d=p.pv-old;
+  const showN=e.tipo==='pc'||isM();const f=document.createElement('b');f.className='afl '+(d<0?'dmg':'heal');f.textContent=showN?(d>0?'+':'')+d:(d<0?'💥':'✚');
+  f.style.left=(r.left-R.left+r.width/2)+'px';f.style.top=(r.top-R.top+r.height*.35)+'px';fx.appendChild(f);setTimeout(()=>f.remove(),1300);
+  el.classList.remove('hit','healed');void el.offsetWidth;el.classList.add(d<0?'hit':'healed');
+  if(d<0){arTone(160,.25,'square',.12);if(p.pv<=0&&old>0){arTone(90,.6,'sawtooth',.2);el.classList.add('ko')}}else arTone(660,.3,'sine',.12)});
+ const key=c.rodada+':'+c.vez+':'+((c.ordem[c.vez]||{}).k||'');
+ if(key!==arTurn){const first=!arTurn;arTurn=key;if(first)return;const e=c.ordem[c.vez];if(!e)return;const x=e.tipo==='pc'?H(e.ref):null,img=x?O.imgOf(x):e.img,me=e.tipo==='pc'&&e.ref===O.me();
+  const sp=$('aSplash');if(!sp)return;sp.className='asplash '+e.tipo+(me?' me':'');sp.innerHTML=`${img?`<img src="${esc(img)}" alt="">`:'<i>☠</i>'}<div><small>${me?'SUA VEZ':'VEZ DE'}</small><b>${esc(e.nome)}</b></div>`;
+  void sp.offsetWidth;sp.classList.add('go');arTone(me?520:330,.35,'triangle',.15);setTimeout(()=>sp.classList.remove('go'),1900)}}
 function startCombat(){const ordem=[];
  Object.keys(setup.cards).filter(id=>setup.cards[id]&&H(id)).forEach(id=>{const x=H(id);ordem.push({k:'p_'+id,ref:id,tipo:'pc',nome:x.nome,ini:d20()+O.iniMod(id),cond:[]})});
  Object.entries(setup.foes).forEach(([bid,q])=>{const b=S.best[bid];if(!b)return;for(let i=0;i<q;i++)ordem.push(foeEntry(b,bid,q>1?i+1:0))});
@@ -207,6 +249,9 @@ function onBodyChange(e){const t=e.target,c=S.combate;
  else if(t.id==='rFile'&&t.files[0]){rv.titulo=$('rTi').value;rv.texto=$('rTx').value;toast('Enviando imagem…');upload(t.files[0],'r'+rid()).then(u=>{rv.img=u;paintTab()}).catch(()=>toast('Não deu para enviar a imagem'))}}
 const readBest=()=>({nome:$('bN').value.trim(),pv:+$('bPV').value||0,def:+$('bDef').value||0,ini:+$('bIni').value||0,nd:$('bND').value.trim(),at:$('bAt').value,no:$('bNo').value});
 function onBodyClick(e){const b=e.target.closest('button');if(!b)return;const IV=window.OKJ_INV;if(IV&&S.tab==='loja'&&IV.lojaClick(e,paintTab))return;if(IV&&S.tab==='itens'&&IV.mestreClick(e))return;const d=b.dataset,c=S.combate;
+ if(d.cview){cview=d.cview;paintTab();return}
+ if(d.asel!==undefined){arSel=d.asel||null;paintTab();return}
+ if(b.classList.contains('acard')){arSel=arSel===b.dataset.ak?null:b.dataset.ak;paintTab();return}
  if(d.fq){setup.foes[d.fq]=Math.max(0,(setup.foes[d.fq]||0)+(+d.d));paintTab()}
  else if('cstart' in d)startCombat();
  else if('cnext' in d)step(1);else if('cprev' in d)step(-1);
