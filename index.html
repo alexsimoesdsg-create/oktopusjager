@@ -656,6 +656,58 @@ body.quake{animation:quake .85s cubic-bezier(.36,.07,.19,.97)}
 .apub{color:var(--gold);font-weight:700;margin:4px 0}.apw p{font-size:14px;line-height:1.45}
 .abub{position:absolute;transform:translate(-50%,-100%);max-width:200px;background:#fff;color:#1a0a08;font:700 13px/1.3 Inter;padding:8px 10px;border-radius:12px;box-shadow:0 6px 18px #000a;animation:abub 6s ease forwards;z-index:9}.abub::after{content:"";position:absolute;left:50%;bottom:-6px;border:6px solid transparent;border-top-color:#fff;border-bottom:0;transform:translateX(-50%)}
 @keyframes abub{0%{opacity:0;transform:translate(-50%,-80%) scale(.7)}8%{opacity:1;transform:translate(-50%,-100%) scale(1)}85%{opacity:1}100%{opacity:0}}
+.drev{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start}.drev>img{width:84px;aspect-ratio:3/4;object-fit:cover;border-radius:8px;border:1px solid var(--line)}.drev:not(:has(>img)){grid-template-columns:1fr}.drev h3 small{display:block;font-size:11px;color:var(--dim);margin-top:2px}.drev p{margin:6px 0;line-height:1.45}.drev textarea{min-height:60px}
+.revc .row{justify-content:center;flex-wrap:wrap}
+/* efeitos de luta */
+#fxL{position:fixed;pointer-events:none;z-index:60;overflow:hidden;border-radius:14px}
+#fxL.ashake{animation:quake .6s}
+.fx{position:absolute;pointer-events:none}
+.fx.flash{inset:0;animation:fxfl .5s ease-out forwards;opacity:0}
+.fx.flash.fx-divino{background:radial-gradient(circle,#fff6c8aa,#ffb10033 60%,transparent)}.fx.flash.fx-sagrado{background:radial-gradient(circle,#ffffffaa,#9fd8ff33 60%,transparent)}
+.fx.flash.fx-furtivo{background:radial-gradient(circle,transparent 20%,#12001fcc 80%);animation-duration:1.2s}.fx.flash.fx-arcano{background:radial-gradient(circle,#c38cff66,transparent 70%)}
+.fx.flash.fx-furia{background:radial-gradient(circle,#ff200055,transparent 70%)}.fx.flash.fx-natureza{background:radial-gradient(circle,#7cff6a44,transparent 70%)}
+@keyframes fxfl{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
+.fx.pillar{top:0;bottom:0;width:90px;transform:translateX(-50%) scaleY(0);transform-origin:top;animation:fxpil 1.5s cubic-bezier(.2,1,.3,1) forwards;filter:blur(1px)}
+.fx.pillar.gold{background:linear-gradient(90deg,transparent,#ffd76acc 30%,#fffbe6 50%,#ffd76acc 70%,transparent)}.fx.pillar.white{background:linear-gradient(90deg,transparent,#bfe6ffcc 30%,#fff 50%,#bfe6ffcc 70%,transparent)}
+@keyframes fxpil{0%{transform:translateX(-50%) scaleY(0);opacity:1}25%{transform:translateX(-50%) scaleY(1);opacity:1}60%{transform:translateX(-50%) scaleY(1);opacity:.9}100%{transform:translateX(-50%) scaleY(1) scaleX(.2);opacity:0}}
+.fx.ring{width:20px;height:20px;border-radius:50%;border:4px solid;transform:translate(-50%,-50%);animation:fxring .8s ease-out forwards}
+.fx.ring.gold{border-color:#ffd76a;box-shadow:0 0 20px #ffb100}.fx.ring.white{border-color:#fff;box-shadow:0 0 16px #bfe6ff}.fx.ring.purple{border-color:#c38cff;box-shadow:0 0 20px #8a3dff}.fx.ring.red{border-color:#ff3b1a;box-shadow:0 0 20px #f00}.fx.ring.green{border-color:#7cff6a;box-shadow:0 0 16px #3ac43a}.fx.ring.r2{animation-delay:.15s;opacity:0}
+@keyframes fxring{0%{width:10px;height:10px;opacity:1}100%{width:calc(220px * var(--s,1));height:calc(220px * var(--s,1));opacity:0;border-width:1px}}
+.fx.cross{width:calc(70px * var(--s,1));height:calc(110px * var(--s,1));transform:translate(-50%,-55%) scale(.2);animation:fxcross 1.2s ease-out forwards;opacity:0}
+.fx.cross::before,.fx.cross::after{content:"";position:absolute;background:#fffbe6;box-shadow:0 0 18px #ffd76a,0 0 40px #ffb100;border-radius:4px}.fx.cross::before{left:42%;width:16%;top:0;bottom:0}.fx.cross::after{top:26%;height:14%;left:0;right:0}
+.fx.cross.white::before,.fx.cross.white::after{background:#fff;box-shadow:0 0 18px #bfe6ff,0 0 40px #6ab8ff}
+@keyframes fxcross{0%{opacity:0;transform:translate(-50%,-55%) scale(.2)}30%{opacity:1;transform:translate(-50%,-55%) scale(1.1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%) scale(1)}}
+.fx.spark{width:7px;height:7px;border-radius:50%;transform:translate(-50%,-50%);animation:fxsp .9s ease-out forwards}
+.fx.spark.gold{background:#ffe9a0;box-shadow:0 0 8px #ffb100}.fx.spark.white{background:#fff;box-shadow:0 0 8px #bfe6ff}.fx.spark.purple{background:#e3c2ff;box-shadow:0 0 8px #8a3dff}.fx.spark.red{background:#ffb08a;box-shadow:0 0 8px #f20}.fx.spark.orange{background:#ffd08a;box-shadow:0 0 10px #ff7a00}
+@keyframes fxsp{0%{transform:translate(-50%,-50%);opacity:1}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy)));opacity:0}}
+.fx.slash{width:calc(170px * var(--s,1));height:6px;border-radius:50%;background:linear-gradient(90deg,transparent,#fff 40%,#fff 60%,transparent);box-shadow:0 0 12px #fff;transform:translate(-50%,-50%) rotate(var(--r)) scaleX(0);animation:fxsl .7s ease-out forwards;opacity:0}
+.fx.slash.x1{--r:-35deg}.fx.slash.x2{--r:35deg;animation-delay:.12s}.fx.slash.x3{--r:-5deg;animation-delay:.24s}
+.fx.slash.dark{background:linear-gradient(90deg,transparent,#ff3b5c 40%,#fff 50%,#ff3b5c 60%,transparent);box-shadow:0 0 14px #b0003a}
+@keyframes fxsl{0%{opacity:1;transform:translate(-50%,-50%) rotate(var(--r)) scaleX(0)}50%{opacity:1;transform:translate(-50%,-50%) rotate(var(--r)) scaleX(1)}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--r)) scaleX(1.1)}}
+.fx.smoke{width:160px;height:160px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,#2a0040ee,#12001f99 50%,transparent 70%);animation:fxsm 1.3s ease-out forwards;filter:blur(6px)}
+@keyframes fxsm{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}25%{opacity:1}100%{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
+.fx.rune{width:calc(150px * var(--s,1));height:calc(150px * var(--s,1));transform:translate(-50%,-50%);animation:fxrune 1.4s ease-out forwards}.fx.rune svg{width:100%;height:100%;fill:none;stroke:#d7b0ff;stroke-width:2;filter:drop-shadow(0 0 6px #8a3dff)}
+@keyframes fxrune{0%{transform:translate(-50%,-50%) scale(0) rotate(0);opacity:0}30%{transform:translate(-50%,-50%) scale(1) rotate(120deg);opacity:1}100%{transform:translate(-50%,-50%) scale(1.2) rotate(300deg);opacity:0}}
+.fx.bolt,.fx.lance{height:6px;transform-origin:0 50%;animation:fxbolt .6s ease-out forwards}.fx.bolt.purple{background:linear-gradient(90deg,#8a3dff00,#e3c2ff,#fff);box-shadow:0 0 16px #8a3dff;height:5px}.fx.lance{background:linear-gradient(90deg,#fff0,#fff);box-shadow:0 0 22px #ffd76a;height:10px;border-radius:5px}
+@keyframes fxbolt{0%{clip-path:inset(0 100% 0 0);opacity:1}40%{clip-path:inset(0 0 0 0);opacity:1}100%{clip-path:inset(0 0 0 0);opacity:0}}
+.fx.crack{width:calc(200px * var(--s,1));height:calc(200px * var(--s,1));transform:translate(-50%,-50%);animation:fxhold 1.3s ease-out forwards}@keyframes fxhold{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0}}.fx.crack svg{width:100%;height:100%;fill:none;stroke:#ff5a2a;stroke-width:4;filter:drop-shadow(0 0 6px #f00)}
+.fx.note{font:900 26px serif;color:#ffd76a;text-shadow:0 0 10px #ffb100;transform:translate(-50%,-50%);animation:fxnote .9s ease-in-out forwards;opacity:0}
+@keyframes fxnote{0%{transform:translate(-50%,-50%);opacity:0}20%{opacity:1}50%{transform:translate(calc(-50% + var(--dx)*.5),calc(-50% + var(--dy)*.5 - 30px))}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy)));opacity:0}}
+.fx.arrow{width:60px;height:4px;background:linear-gradient(90deg,#c9a46a,#fff);transform-origin:50% 50%;animation:fxarrow .45s cubic-bezier(.5,0,1,1) forwards;box-shadow:0 0 8px #fff}.fx.arrow::after{content:"";position:absolute;right:-8px;top:-5px;border:7px solid transparent;border-left:10px solid #fff;border-right:0}
+@keyframes fxarrow{0%{translate:0 0;opacity:1}100%{translate:var(--dx) var(--dy);opacity:1}}
+.fx.shield{width:70px;height:84px;transform:translate(-50%,-50%);background:radial-gradient(circle at 50% 35%,#fff,#ffd76a 40%,#8a5a00);clip-path:polygon(50% 100%,0 25%,10% 0,90% 0,100% 25%);animation:fxcross 1s ease-out forwards;opacity:0}
+.fx.leaf{font-size:22px;transform:translate(-50%,-50%);animation:fxleaf 1.1s ease-out forwards}
+@keyframes fxleaf{0%{transform:translate(-50%,-50%) rotate(0) scale(.3);opacity:0}30%{opacity:1}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(540deg) scale(1);opacity:0}}
+.fx.thorns{width:140px;height:140px;transform:translate(-50%,-50%);background:repeating-conic-gradient(#3ac43a 0 6deg,transparent 6deg 30deg);clip-path:circle(50%);animation:fxrune 1s ease-out forwards;-webkit-mask:radial-gradient(circle,transparent 30%,#000 32%)}
+.fx.gear{font-size:54px;color:#ffb347;text-shadow:0 0 10px #ff7a00;transform:translate(calc(-50% + var(--o)),-50%);animation:fxgear 1s ease-out forwards}.fx.gear.g2{font-size:38px;animation-direction:reverse}
+@keyframes fxgear{0%{opacity:0;rotate:0deg}30%{opacity:1}100%{opacity:0;rotate:360deg}}
+.fx.boom{width:30px;height:30px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,#fff,#ffd08a 30%,#ff5a00 60%,transparent 70%);animation:fxboom .7s ease-out forwards}
+@keyframes fxboom{0%{transform:translate(-50%,-50%) scale(.2);opacity:1}100%{transform:translate(-50%,-50%) scale(7);opacity:0}}
+.fx.star{width:150px;height:150px;transform:translate(-50%,-50%);background:radial-gradient(circle,#fff,#ffe36a 50%,#ff7a00);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);animation:fxboom .5s ease-out forwards}
+.fx.crown{font-size:60px;transform:translate(-50%,-50%);animation:fxcross 1.2s ease-out forwards;filter:drop-shadow(0 0 12px #ffd76a);opacity:0}
+.fxname{transform:translate(-50%,0);white-space:nowrap;font:900 italic 18px var(--tg);text-transform:uppercase;color:#fff;text-shadow:0 0 10px #000,0 0 14px var(--gold);animation:fxname 1.6s ease-out forwards}.fxname.crit{color:var(--gold);font-size:22px}
+@keyframes fxname{0%{opacity:0;transform:translate(-50%,10px) scale(.7)}20%{opacity:1;transform:translate(-50%,0) scale(1.1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-14px)}}
+@media (prefers-reduced-motion:reduce){.fx{animation-duration:.01s!important}}
 </style>
 <dialog id="mgd"><div class="dh"><h3 style="font-size:20px">Adicionar magia</h3><button class="btn ic" onclick="this.closest('dialog').close()" aria-label="Fechar">✕</button></div>
 <input id="mgQ" placeholder="Buscar magia por nome ou efeito (ex.: fogo, cura, invisível)" autocomplete="off" style="margin-top:10px">
@@ -1551,7 +1603,7 @@ window.OKJ={kill:id=>killCard(id),needP,needM,attr:(s,a)=>A(s,a),skill:(id,n)=>s
  iniMod:id=>{const s=sheet(id),k=SK.find(x=>x[0]==='Iniciativa');try{return skillVal(s,k)}catch(e){return 0}},
  pv:id=>{const s=sheet(id);return {pv:num(s.pv),max:num(s.pvMax)}},
  setPV:(id,v)=>{const s=sheet(id);s.pv=v;persist();if(curId===id&&tab==='ficha'&&!typingIn($('pFicha')))renderSheet(id)}};
-{const sc=document.createElement('script');sc.src='mesa.js?v=5';document.body.appendChild(sc);const si=document.createElement('script');si.src='inventario.js?v=1';document.body.appendChild(si)}
+{const sc=document.createElement('script');sc.src='mesa.js?v=7';document.body.appendChild(sc);const si=document.createElement('script');si.src='inventario.js?v=1';document.body.appendChild(si)}
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>

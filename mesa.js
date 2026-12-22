@@ -43,14 +43,14 @@ async function realtime(){try{const m=await import('https://cdn.jsdelivr.net/npm
  on('t_mapa',r=>{if(r.id==='config'){S.mapa=r.data;if(S.tab==='mapa'&&!$('mesa').hidden){stopMap();paintTab()}return}const bag=r.data&&r.data.tipo==='area'?S.areas:S.pins;if(r.data&&!r.data.apagado)bag[r.id]=r.data;else{delete S.pins[r.id];delete S.areas[r.id]}paintPins();if(M)M.drawAreas()});
  on('t_bestiario',r=>{if(r.data&&!r.data.apagado)S.best[r.id]=r.data;else delete S.best[r.id];if(S.tab==='best')paintTab()});
  on('t_diario',r=>{if(r.data&&!r.data.apagado)S.diario[r.id]=r.data;else delete S.diario[r.id];if(S.tab==='diario')paintTab()});
- on('t_rolagens',r=>{if(r.data&&r.data.fala&&r.data.dev!==DEV)setTimeout(()=>bubble(r.data.fala,String(r.data.l||'').replace(/^💬 /,'')),200);if(!r.id||S.rol.some(x=>x.id===r.id))return;S.rol.unshift(r);S.rol=S.rol.slice(0,40);if(r.data&&r.data.dev!==DEV)toast(`🎲 ${r.data.w?r.data.w+' · ':''}${r.data.l}: ${r.data.t}`);if(S.tab==='rol')paintTab()});
+ on('t_rolagens',r=>{if(r.data&&r.data.fx&&r.data.dev!==DEV&&S.tab==='comb')setTimeout(()=>playFX(r.data.fx),350);if(r.data&&r.data.fala&&r.data.dev!==DEV)setTimeout(()=>bubble(r.data.fala,String(r.data.l||'').replace(/^💬 /,'')),200);if(!r.id||S.rol.some(x=>x.id===r.id))return;S.rol.unshift(r);S.rol=S.rol.slice(0,40);if(r.data&&r.data.dev!==DEV)toast(`🎲 ${r.data.w?r.data.w+' · ':''}${r.data.l}: ${r.data.t}`);if(S.tab==='rol')paintTab()});
  on('t_cartas',()=>O.syncNow());on('t_fichas',()=>O.syncNow());
  ch.subscribe(st=>{rtOk=st==='SUBSCRIBED'})}catch(e){rtOk=false}}
 setInterval(()=>{if(!rtOk&&!document.hidden)loadAll().catch(()=>{})},8000);
 
 /* ---------- rolagens da mesa ---------- */
 const DEV=(()=>{try{let d=localStorage.getItem('okj2.dev');if(!d){d=rid();localStorage.setItem('okj2.dev',d)}return d}catch(e){return rid()}})();
-window.OKJ_roll=(x)=>{if(!x)return;api('t_rolagens',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify([{data:{w:x.w||'',l:x.l,t:x.t,c:x.c||0,dev:DEV,fala:x.fala||undefined}}])}).catch(()=>{})};
+window.OKJ_roll=(x)=>{if(!x)return;api('t_rolagens',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify([{data:{w:x.w||'',l:x.l,t:x.t,c:x.c||0,dev:DEV,fala:x.fala||undefined,fx:x.fx||undefined}}])}).catch(()=>{})};
 
 /* ---------- combate ---------- */
 function healthWord(e){if(e.pvMax<=0)return '';const p=e.pv/e.pvMax;return p<=0?'Caído':p<=.35?'Muito ferido':p<1?'Ferido':'Ileso'}
@@ -85,8 +85,8 @@ async function dropMestre(){PREF.mestre=false;O.savePref();if(S.mestre&&S.mestre
 let dismissed=(()=>{try{return localStorage.getItem('okj2.rev')||''}catch(e){return ''}})();
 function paintReveal(){let o=$('revO');const r=S.revelar;const forMe=r&&(!r.para||!r.para.length||r.para.includes(O.me()));
  if(!r||!r.id||String(r.id)===dismissed||!forMe||isM()){if(o)o.hidden=true;if(S.tab==='rev')paintTab();return}
- if(!o){o=document.createElement('div');o.id='revO';o.className='revo';document.body.appendChild(o);o.onclick=e=>{if(e.target.closest('[data-revx]')||e.target===o){dismissed=String(S.revelar&&S.revelar.id);try{localStorage.setItem('okj2.rev',dismissed)}catch(_){}o.hidden=true}}}
- o.hidden=false;o.innerHTML=`<div class="revc">${r.img?`<img src="${esc(r.img)}" alt="">`:''}${r.titulo?`<h3>${esc(r.titulo)}</h3>`:''}${r.texto?`<p>${esc(r.texto).replace(/\n/g,'<br>')}</p>`:''}<button class="btn gold" data-revx>Fechar</button></div>`;
+ if(!o){o=document.createElement('div');o.id='revO';o.className='revo';document.body.appendChild(o);o.onclick=e=>{if(e.target.closest('[data-revnote]')){noteReveal(S.revelar);e.target.closest('[data-revnote]').setAttribute('data-revx','')}if(e.target.closest('[data-revx]')||(e.target===o&&(S.revelar||{}).tipo!=='npc')){dismissed=String(S.revelar&&S.revelar.id);try{localStorage.setItem('okj2.rev',dismissed)}catch(_){}o.hidden=true}}}
+ o.hidden=false;o.innerHTML=`<div class="revc">${r.img?`<img src="${esc(r.img)}" alt="">`:''}${r.titulo?`<h3>${esc(r.titulo)}</h3>`:''}${r.texto?`<p>${esc(r.texto).replace(/\n/g,'<br>')}</p>`:''}${r.tipo==='npc'?(noted(r)?'<p class="calc">📓 Já está no seu caderno.</p><button class="btn gold" data-revx>Fechar</button>':'<div class="row"><button class="btn gold" data-revnote>📓 Anotar no meu caderno</button><button class="btn ghost" data-revx>Não anotar</button></div><p class="calc">Se não anotar, você não vê isso de novo, a menos que o mestre mostre outra vez.</p>'):'<p class="calc">📜 Guardado no Diário da mesa.</p><button class="btn gold" data-revx>Fechar</button>'}</div>`;
  O.pattern([30,60,30]);if(S.tab==='rev')paintTab()}
 
 /* ---------- painel ---------- */
@@ -127,6 +127,7 @@ function paintTab(){const B=$('mBody');if(!B||!$('mesa')||$('mesa').hidden)retur
  if(S.tab==='diario')B.innerHTML=diarioHTML();
  if(S.tab==='rev')B.innerHTML=revHTML();
  const IV=window.OKJ_INV;if(S.tab==='loja')B.innerHTML=IV?IV.lojaHTML():'<div class="empty"><b>Carregando…</b></div>';if(S.tab==='itens')B.innerHTML=IV?IV.mestreHTML():''}
+window.OKJ_fx=f=>playFX(f);
 window.OKJ_mesaPaint=()=>{if(S.tab==='loja'||S.tab==='itens')paintTab()};
 window.OKJ_sheetsChanged=()=>{if(S.combate&&S.combate.ativo){paintCombatBanner();if(S.tab==='comb'&&$('mesa')&&!$('mesa').hidden&&!typingInMesa())paintTab()}};
 
@@ -184,7 +185,7 @@ function arPanel(e){const p=entryPV(e);
  <div class="row"><button class="btn ghost" data-asel="">Fechar</button></div></div>`}
 function arTone(f,dur,type,vol){try{const A=arTone.A||(arTone.A=new (window.AudioContext||window.webkitAudioContext)()),t=A.currentTime,o=A.createOscillator(),g=A.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,f*.4),t+dur);g.gain.setValueAtTime(vol||.2,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(A.destination);o.start(t);o.stop(t+dur+.05)}catch(e){}}
 function arenaFX(){const c=S.combate,A=document.querySelector('.arena');if(!c||!c.ativo||!A){arPrev={};return}
- const fx=$('aFx');
+ const fx=fxLayer().L;
  c.ordem.forEach(e=>{const p=entryPV(e),old=arPrev[e.k];arPrev[e.k]=p.pv;if(old==null||old===p.pv)return;
   const el=A.querySelector(`[data-ak="${e.k}"]`);if(!el||!fx)return;const r=el.getBoundingClientRect(),R=A.getBoundingClientRect(),d=p.pv-old;
   const showN=e.tipo==='pc'||isM();const f=document.createElement('b');f.className='afl '+(d<0?'dmg':'heal');f.textContent=showN?(d>0?'+':'')+d:(d<0?'💥':'✚');
@@ -215,7 +216,7 @@ function rollTerms(expr,mult){const clean=String(expr||'').replace(/[^0-9d+\-]/g
  t.forEach(x=>{if(x.d){const n=x.n*(first&&mult?mult:1);first=false;const rs=Array.from({length:Math.min(n,60)},()=>1+Math.floor(Math.random()*x.d));tot+=x.s*rs.reduce((a,b)=>a+b,0);parts.push(n+'d'+x.d+'['+rs.join(',')+']')}else{tot+=x.k;parts.push(String(x.k))}});return {tot:Math.max(0,tot),det:parts.join(' + ')}}
 const toInt=v=>parseInt(String(v||'0').replace(/[^\d\-+]/g,''))||0;
 function critOf(c){let m=20,x=2;String(c||'').split('/').forEach(p=>{p=p.trim();if(/^x\d/.test(p))x=+p.slice(1);else if(/^\d+$/.test(p))m=+p});return {m,x}}
-function logMesa(l,t,c){const me=O.me(),x=me&&H(me);window.OKJ_roll({w:x?x.nome:'',l,t,c:c||0})}
+function logMesa(l,t,c,fx){const me=O.me(),x=me&&H(me);window.OKJ_roll({w:x?x.nome:'',l,t,c:c||0,fx});if(fx)playFX(fx)}
 function myEntry(){const c=S.combate;return c&&c.ordem.find(e=>e.tipo==='pc'&&e.ref===O.me())}
 function targetOf(){const c=S.combate;const t=arSel&&c.ordem.find(e=>e.k===arSel);return t&&t.tipo==='npc'?t:null}
 function skillRoll(sk,label){const me=O.me(),b=O.skill(me,sk),n=d20(),tot=n+b;logMesa(label+' ('+sk+')',tot,n===20?1:n===1?-1:0);actRes={k:'info',big:String(tot),t:`${label}: d20 ${n} ${b>=0?'+':''}${b} = ${tot}`,s:n===20?'20 natural!':n===1?'1 natural…':'O mestre compara com o teste do alvo.'};pattern([18,40,18]);paintTab()}
@@ -227,15 +228,15 @@ function attack(i){const me=O.me(),sh=O.sheet(me),a=(sh.ataques||[])[i],c=S.comb
  const hit=tot>=def,crit=hit&&n>=cr.m;
  if(!hit){logMesa(`Ataque com ${a.n} em ${nm}: errou`,tot,n===1?-1:0);actRes={k:'miss',big:'ERROU',t:`d20 ${n} ${b>=0?'+':''}${b} = ${tot}`,s:'Não passou da Defesa dele.'};pattern([120]);arTone(140,.3,'sawtooth',.12);paintTab();return}
  const r=rollTerms(a.d,crit?cr.x:0)||{tot:0,det:'?'};tg.pv=(+tg.pv||0)-r.tot;saveCombate();
- logMesa(`${crit?'CRÍTICO! ':''}${a.n} em ${nm}: ${r.tot} de dano`,tot,crit?1:0);
- actRes={k:crit?'crit':'hit',big:crit?'CRÍTICO!':'ACERTOU!',t:`${r.tot} de dano em ${nm}`,s:`Ataque ${tot} (d20 ${n}). Dano: ${r.det}${crit?' · dados ×'+cr.x:''}`};pattern(crit?[40,40,40,40,160]:[30,30,60]);paintTab()}
+ const myk='p_'+me;actRes={k:crit?'crit':'hit',big:crit?'CRÍTICO!':'ACERTOU!',t:`${r.tot} de dano em ${nm}`,s:`Ataque ${tot} (d20 ${n}). Dano: ${r.det}${crit?' · dados ×'+cr.x:''}`};paintTab();logMesa(`${crit?'CRÍTICO! ':''}${a.n} em ${nm}: ${r.tot} de dano`,tot,crit?1:0,{t:fxOf(me),to:tg.k,from:myk,crit});
+ pattern(crit?[40,40,40,40,160]:[30,30,60])}
 function usePower(kind,i){const me=O.me(),sh=O.sheet(me);let nm,pm=0,txt='',ez='';
  if(kind==='mg'){nm=sh.mg[i];const d=window.T20M&&window.T20M.find(m=>m[0]===nm);pm=d?PMC[d[1]]||0:0;if(d){txt=d[9];ez=d[10]}}
  else{const p=sh.pw[i];nm=p.n;const d=window.T20P&&window.T20P.find(x=>x[1]===p.n&&(!p.c||x[0]===p.c));txt=p.custom?(p.r||''):d?d[4]:'';ez=p.custom?(p.e||''):d?d[5]:'';const m=/(\d+)\s*PM/.exec(txt);pm=m?+m[1]:0}
  actRes={k:'pw',kind,i,nm,pm,txt,ez};paintTab()}
 function spendPw(){const r=actRes;if(!r)return;const me=O.me(),sh=O.sheet(me),pm=+($('pwPM')?$('pwPM').value:r.pm)||0;
  if(pm>0){if(+sh.pm<pm){toast('PM insuficientes');return}sh.pm=String(+sh.pm-pm);O.persist();O.syncNow()}
- logMesa(`usou ${r.nm}${pm?` (–${pm} PM)`:''}`,pm?'–'+pm+' PM':'✦');actRes={k:'info',big:'✦',t:`${r.nm}${pm?` · –${pm} PM (restam ${sh.pm})`:''}`,s:'Se tiver dano ou teste, use "Rolar dados" abaixo.'};paintTab()}
+ {const tg=targetOf();actRes={k:'info',big:'✦',t:`${r.nm}${pm?` · –${pm} PM (restam ${sh.pm})`:''}`,s:'Se tiver dano ou teste, use "Rolar dados" abaixo.'};paintTab();logMesa(`usou ${r.nm}${pm?` (–${pm} PM)`:''}`,pm?'–'+pm+' PM':'✦',0,{t:r.kind==='mg'?'arcano':fxOf(me),to:tg?tg.k:'p_'+me,from:'p_'+me,n:r.nm})}}
 function actHTML(c,mine){const me=O.me(),sh=O.sheet(me),x=H(me),tg=targetOf();
  const tabs=[['atk','⚔ Atacar'],['man','🤼 Manobras'],['soc','🗣 Social'],['pw','✦ Poderes'],['mg','✨ Magias'],['it','🎒 Itens'],['fal','💬 Falar'],['def','🛡 Defesa']];
  const R=actRes;let res='';
@@ -270,9 +271,46 @@ function actClick(d,b){const me=O.me(),sh=me&&O.sheet(me);if(!sh)return false;
  if('aroll' in d){const r=rollTerms($('aRoll').value);if(!r){toast('Ex.: 2d6+3');return true}logMesa('Rolagem '+$('aRoll').value,r.tot);actRes={k:'info',big:String(r.tot),t:$('aRoll').value,s:r.det};paintTab();return true}
  if('aend' in d){const c=S.combate,cur=c&&c.ordem[c.vez];if(cur&&cur.tipo==='pc'&&cur.ref===me){actRes=null;arSel=null;step(1)}return true}
  return false}
-function bubble(ref,t){const A=document.querySelector('.arena');if(!A)return;const el=A.querySelector(`[data-ak="p_${ref}"]`);const fx=$('aFx');if(!el||!fx)return;const r=el.getBoundingClientRect(),R=A.getBoundingClientRect();
+function bubble(ref,t){const {A,L:fx}=fxLayer();if(!A)return;const el=A.querySelector(`[data-ak="p_${ref}"]`);if(!el||!fx)return;const r=el.getBoundingClientRect(),R=A.getBoundingClientRect();
  const bb=document.createElement('div');bb.className='abub';bb.textContent=t;bb.style.left=Math.min(R.width-110,Math.max(110,r.left-R.left+r.width/2))+'px';bb.style.top=(r.top-R.top-6)+'px';fx.appendChild(bb);setTimeout(()=>bb.remove(),6000)}
 const sgn=v=>(v>=0?'+':'')+v;
+/* camada fixa dos efeitos: sobrevive quando a arena é redesenhada */
+function fxLayer(){const A=document.querySelector('.arena');if(!A)return {};let L=$('fxL');if(!L){L=document.createElement('div');L.id='fxL';document.body.appendChild(L)}const R=A.getBoundingClientRect();Object.assign(L.style,{left:R.left+'px',top:R.top+'px',width:R.width+'px',height:R.height+'px'});return {A,L,R}}
+/* ----- efeitos de luta por classe (vistos por toda a mesa) ----- */
+const FXCLS=[['paladino','divino'],['clerigo','sagrado'],['ladino','furtivo'],['bucaneiro','bucaneiro'],['arcanista','arcano'],['mago','arcano'],['feiticeiro','arcano'],['bruxo','arcano'],['barbaro','furia'],['bardo','musica'],['cacador','flecha'],['cavaleiro','cavaleiro'],['druida','natureza'],['guerreiro','corte'],['inventor','invento'],['lutador','soco'],['nobre','nobre'],['treinador','natureza'],['frade','sagrado'],['santo','sagrado']];
+const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function fxOf(ref){const sh=O.sheet(ref)||{},c=nrm(sh.multi&&sh.classes&&sh.classes[0]?sh.classes[0].c:sh.classe||(H(ref)||{}).classe);const f=FXCLS.find(([k])=>c.includes(k));return f?f[1]:'corte'}
+const FXN={divino:'Golpe Divino',sagrado:'Luz Sagrada',furtivo:'Ataque Furtivo',bucaneiro:'Lâmina Ousada',arcano:'Feitiço Arcano',furia:'Fúria',musica:'Canção de Batalha',flecha:'Disparo Certeiro',cavaleiro:'Investida',natureza:'Fúria da Natureza',corte:'Golpe de Aço',invento:'Engenhoca',soco:'Golpe Marcial',nobre:'Comando Real'};
+function fxSound(t,crit){const T=(f,d,ty,v,dl)=>setTimeout(()=>arTone(f,d,ty,v),dl||0);
+ ({divino:()=>{T(880,.6,'sine',.15);T(1320,.7,'sine',.1,80);T(220,.5,'triangle',.2,180)},sagrado:()=>{T(990,.8,'sine',.14);T(1480,.8,'sine',.08,120)},furtivo:()=>{T(2400,.08,'sawtooth',.08);T(1800,.1,'sawtooth',.08,120);T(120,.25,'square',.12,200)},
+  arcano:()=>{T(400,.5,'sine',.12);T(800,.4,'triangle',.1,150);T(1600,.3,'sine',.08,300)},furia:()=>{T(70,.7,'sawtooth',.25);T(55,.6,'square',.15,100)},musica:()=>{[523,659,784,1046].forEach((f,i)=>T(f,.25,'triangle',.1,i*90))},
+  flecha:()=>{T(1200,.15,'sine',.08);T(300,.15,'square',.12,260)},cavaleiro:()=>{T(150,.4,'sawtooth',.18);T(900,.3,'triangle',.1,250)},natureza:()=>{T(300,.6,'triangle',.12);T(450,.5,'sine',.08,120)},
+  corte:()=>{T(2000,.1,'sawtooth',.08);T(1700,.1,'sawtooth',.08,110);T(1400,.12,'sawtooth',.08,220)},invento:()=>{T(600,.1,'square',.08);T(90,.5,'sawtooth',.2,200)},soco:()=>{T(110,.2,'square',.2);T(90,.25,'square',.2,150)},
+  nobre:()=>{T(523,.3,'triangle',.12);T(784,.5,'triangle',.12,150)},bucaneiro:()=>{T(2200,.08,'sawtooth',.08);T(1500,.1,'sawtooth',.08,90)}}[t]||(()=>T(300,.2)))();if(crit)T(1760,.5,'sine',.1,350)}
+function playFX(f){const {A,L,R}=fxLayer();if(!A||!f)return;
+ const pos=k=>{const el=k&&A.querySelector(`[data-ak="${k}"]`);if(!el)return [R.width/2,R.height/2,el];const r=el.getBoundingClientRect();return [r.left-R.left+r.width/2,r.top-R.top+r.height*.4,el]};
+ const [tx,ty,tel]=pos(f.to||f.from),[ax,ay]=pos(f.from),t=f.t||'corte',big=f.crit?1.35:1;
+ const add=(cls,css,html)=>{const e=document.createElement('div');e.className='fx '+cls;Object.assign(e.style,css||{});if(html)e.innerHTML=html;L.appendChild(e);setTimeout(()=>e.remove(),1900);return e};
+ const at={left:tx+'px',top:ty+'px','--s':big};
+ const parts=(n,cls,ch,spread)=>{for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,d=(spread||70)*(0.4+Math.random()*.8)*big;add(cls,Object.assign({},at,{'--dx':Math.cos(a)*d+'px','--dy':Math.sin(a)*d+'px',animationDelay:(Math.random()*.25)+'s'}),ch||'')}};
+ const beam=(cls)=>{const dx=tx-ax,dy=ty-ay,len=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)*180/Math.PI;add(cls,{left:ax+'px',top:ay+'px',width:len+'px',transform:`rotate(${ang}deg)`})};
+ add('flash fx-'+t,{});
+ ({divino:()=>{add('pillar gold',{left:tx+'px'});add('ring gold',at);add('cross gold',at);parts(16,'spark gold')},
+  sagrado:()=>{add('pillar white',{left:tx+'px'});add('ring white',at);add('cross white',at);parts(12,'spark white')},
+  furtivo:()=>{add('smoke',at);add('slash x1 dark',at);add('slash x2 dark',at);parts(10,'spark purple',null,50)},
+  bucaneiro:()=>{add('slash x1',at);add('slash x2',at);add('slash x3',at);parts(10,'spark gold',null,60)},
+  arcano:()=>{add('rune',at,'<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="34"/><polygon points="50,6 88,72 12,72"/><polygon points="50,94 12,28 88,28"/></svg>');beam('bolt purple');add('ring purple',at);parts(14,'spark purple')},
+  furia:()=>{add('ring red',at);add('ring red r2',at);add('crack',at,'<svg viewBox="0 0 100 100"><path d="M50 50 L30 20 L38 10 M50 50 L80 30 L92 34 M50 50 L60 85 L52 96 M50 50 L15 62 L4 58 M50 50 L72 70"/></svg>');parts(14,'spark red',null,90)},
+  musica:()=>{for(let i=0;i<7;i++)add('note',{left:ax+'px',top:ay+'px','--dx':(tx-ax)+'px','--dy':(ty-ay)+'px',animationDelay:i*.08+'s'},['♪','♫','♬'][i%3]);add('ring gold',Object.assign({},at,{animationDelay:'.5s'}))},
+  flecha:()=>{add('arrow',{left:ax+'px',top:ay+'px','--dx':(tx-ax)+'px','--dy':(ty-ay)+'px',transform:`rotate(${Math.atan2(ty-ay,tx-ax)*180/Math.PI}deg)`});add('ring white',Object.assign({},at,{animationDelay:'.3s'}));parts(8,'spark white',null,40)},
+  cavaleiro:()=>{beam('lance');add('shield',at);add('ring white',at);parts(10,'spark gold')},
+  natureza:()=>{for(let i=0;i<10;i++){const a=i/10*Math.PI*2;add('leaf',Object.assign({},at,{'--dx':Math.cos(a)*80*big+'px','--dy':Math.sin(a)*80*big+'px',animationDelay:i*.03+'s'}),'🍃')}add('ring green',at);add('thorns',at)},
+  corte:()=>{add('slash x1',at);add('slash x2',at);add('slash x3',at);parts(12,'spark white',null,60)},
+  invento:()=>{add('gear',Object.assign({},at,{'--o':'-30px'}),'⚙');add('gear g2',Object.assign({},at,{'--o':'30px'}),'⚙');add('boom',at);parts(16,'spark orange',null,90)},
+  soco:()=>{add('star',at);add('ring white',at);add('ring white r2',at);parts(8,'spark white',null,50)},
+  nobre:()=>{add('crown',at,'👑');add('ring gold',at);parts(14,'spark gold')}}[t]||(()=>add('slash x1',at)))();
+ add('fxname'+(f.crit?' crit':''),{left:tx+'px',top:(ty-70)+'px'},(f.crit?'CRÍTICO · ':'')+esc(f.n||FXN[t]||''));
+ if(tel){tel.classList.remove('hit');void tel.offsetWidth;tel.classList.add('hit')}if(t==='furia'){L.classList.remove('ashake');void L.offsetWidth;L.classList.add('ashake')}fxSound(t,f.crit)}
 function startCombat(){const ordem=[];
  Object.keys(setup.cards).filter(id=>setup.cards[id]&&H(id)).forEach(id=>{const x=H(id);ordem.push({k:'p_'+id,ref:id,tipo:'pc',nome:x.nome,ini:d20()+O.iniMod(id),cond:[]})});
  Object.entries(setup.foes).forEach(([bid,q])=>{const b=S.best[bid];if(!b)return;for(let i=0;i<q;i++)ordem.push(foeEntry(b,bid,q>1?i+1:0))});
@@ -302,16 +340,32 @@ function bestHTML(){const bs=Object.entries(S.best).sort((a,b)=>(a[1].nome||'').
 
 /* ----- diário ----- */
 let dEdit=null;
-function diarioHTML(){const ds=Object.entries(S.diario).sort((a,b)=>(b[1].n||0)-(a[1].n||0));
+function diarioHTML(){const all=Object.entries(S.diario),ds=all.filter(([,d])=>!d.k).sort((a,b)=>(b[1].n||0)-(a[1].n||0));
  if(dEdit){const d=dEdit.d;return `<div class="mbox"><h3>${dEdit.id?'Editar sessão':'Nova sessão'}</h3><div class="g2"><label>Sessão nº<input id="dNum" type="number" value="${d.n||''}"></label><label>Data<input id="dDt" type="date" value="${esc(d.dt||'')}"></label></div>
   <label>Título<input id="dTi" value="${esc(d.ti||'')}" maxlength="60" placeholder="Ex.: A queda de Meteora"></label>
   <label>O que aconteceu<textarea id="dRe" style="min-height:140px">${esc(d.re||'')}</textarea></label>
   <div class="g2"><label>Tesouro<input id="dTe" value="${esc(d.te||'')}" placeholder="Ex.: T$ 300, Anel do capitão"></label><label>XP / níveis<input id="dXp" value="${esc(d.xp||'')}" placeholder="Ex.: todos sobem para 7"></label></div>
   <div class="row"><button class="btn gold" data-dsave>Salvar</button><button class="btn" data-dcancel>Cancelar</button>${dEdit.id?'<button class="btn ghost" data-ddel>Apagar</button>':''}</div></div>`}
- return `${isM()?'<div class="row" style="margin-bottom:10px"><button class="btn gold" data-dnew>+ Registrar sessão</button></div>':''}${ds.length?ds.map(([id,d])=>`<article class="mbox ses"><h3>${d.n?'Sessão '+d.n+' · ':''}${esc(d.ti||'Sem título')}<small>${d.dt?new Date(d.dt+'T12:00').toLocaleDateString('pt-BR'):''}</small></h3>${d.re?`<p>${esc(d.re).replace(/\n/g,'<br>')}</p>`:''}${d.te||d.xp?`<p class="calc">${d.te?'💰 '+esc(d.te):''}${d.te&&d.xp?' · ':''}${d.xp?'⭐ '+esc(d.xp):''}</p>`:''}${isM()?`<button class="btn" data-dedit="${id}">Editar</button>`:''}</article>`).join(''):'<div class="empty"><b>Nenhuma sessão registrada</b><p>O resumo de cada sessão fica aqui para a mesa relembrar.</p></div>'}`}
+ const me=O.me(),cad=me?(O.sheet(me).caderno||[]):[];
+ const revs=all.filter(([,d])=>d.k==='rev'&&(isM()||!d.para||!d.para.length||d.para.includes(me))).sort((a,b)=>b[1].em-a[1].em);
+ const npcs=all.filter(([,d])=>d.k==='npc').sort((a,b)=>b[1].em-a[1].em);
+ const who=id=>O.heroes().filter(h=>((O.sheet(h.id)||{}).caderno||[]).some(x=>x.id===id)).map(h=>h.nome);
+ const tabs=`<div class="vtog"><button class="${dView==='rev'?'on':''}" data-dview="rev">📜 Revelações</button><button class="${dView==='cad'?'on':''}" data-dview="cad">${isM()?'👤 Personagens':'📓 Meu caderno'}</button><button class="${dView==='ses'?'on':''}" data-dview="ses">🗓 Sessões</button></div>`;
+ const card=(id,d,extra)=>`<article class="mbox drev">${d.img?`<img src="${esc(d.img)}" alt="">`:''}<div><h3>${esc(d.ti||'Sem título')}<small>${new Date(d.em).toLocaleDateString('pt-BR')}</small></h3>${d.tx?`<p>${esc(d.tx).replace(/\n/g,'<br>')}</p>`:''}${extra||''}</div></article>`;
+ if(dView==='rev')return tabs+(revs.length?revs.map(([id,d])=>card(id,d,isM()?`${d.para&&d.para.length?`<p class="calc">Só para ${esc(d.para.map(i=>(H(i)||{}).nome).join(', '))}</p>`:''}<div class="row"><button class="btn" data-dshow="${id}">Mostrar de novo</button><button class="btn ghost" data-ddelr="${id}">Apagar</button></div>`:'')).join(''):'<div class="empty"><b>Nada revelado ainda</b><p>Tudo que o mestre revelar como informação fica guardado aqui.</p></div>');
+ if(dView==='cad'){if(isM())return tabs+(npcs.length?npcs.map(([id,d])=>{const w=who(id);return card(id,d,`<p class="calc">📓 ${w.length?'Anotado por '+esc(w.join(', ')):'Ninguém anotou'}</p><div class="row"><button class="btn" data-dshow="${id}">Mostrar de novo</button><button class="btn ghost" data-ddelr="${id}">Apagar</button></div>`)}).join(''):'<div class="empty"><b>Nenhum personagem apresentado</b><p>Em Revelar, escolha "Personagem ou NPC". Cada jogador decide se anota.</p></div>');
+  return tabs+(cad.length?cad.map((x,i)=>card(x.id,{ti:x.ti,tx:x.tx,img:x.img,em:x.em},`<label>Minhas anotações<textarea data-cnota="${i}" placeholder="O que você acha dele? Confiável?">${esc(x.nota||'')}</textarea></label><button class="btn ghost" data-cdel="${i}">Tirar do caderno</button>`)).join(''):'<div class="empty"><b>Caderno vazio</b><p>Quando o mestre apresentar um personagem, toque em "Anotar no meu caderno".</p></div>')}
+ return tabs+`${isM()?'<div class="row" style="margin-bottom:10px"><button class="btn gold" data-dnew>+ Registrar sessão</button></div>':''}${ds.length?ds.map(([id,d])=>`<article class="mbox ses"><h3>${d.n?'Sessão '+d.n+' · ':''}${esc(d.ti||'Sem título')}<small>${d.dt?new Date(d.dt+'T12:00').toLocaleDateString('pt-BR'):''}</small></h3>${d.re?`<p>${esc(d.re).replace(/\n/g,'<br>')}</p>`:''}${d.te||d.xp?`<p class="calc">${d.te?'💰 '+esc(d.te):''}${d.te&&d.xp?' · ':''}${d.xp?'⭐ '+esc(d.xp):''}</p>`:''}${isM()?`<button class="btn" data-dedit="${id}">Editar</button>`:''}</article>`).join(''):'<div class="empty"><b>Nenhuma sessão registrada</b><p>O resumo de cada sessão fica aqui para a mesa relembrar.</p></div>'}`}
 
+/* revelações: Diário (informação) e caderno pessoal (personagens e NPCs) */
+function logReveal(r){const row={k:r.tipo==='npc'?'npc':'rev',ti:r.titulo||'',tx:r.texto||'',img:r.img||'',para:r.para||[],em:Date.now()};S.diario[r.src]=row;upsert('t_diario',r.src,row).catch(()=>toast('Sem conexão: não foi para o Diário'))}
+function noted(r){const me=O.me();if(!me)return false;const c=(O.sheet(me).caderno)||[];return c.some(x=>x.id===(r.src||'r'+r.id))}
+function noteReveal(r){const me=O.me();if(!me){toast('Marque seu herói na ficha para ter um caderno');return}const s=O.sheet(me);s.caderno=s.caderno||[];const id=r.src||'r'+r.id;
+ if(!s.caderno.some(x=>x.id===id))s.caderno.unshift({id,ti:r.titulo||'',tx:r.texto||'',img:r.img||'',em:Date.now(),nota:''});O.persist();O.syncNow();toast('Anotado no caderno de '+H(me).nome)}
+function reshow(id){const d=S.diario[id];if(!d)return;S.revelar={id:Date.now(),src:id,titulo:d.ti,texto:d.tx,img:d.img,para:d.para||[],tipo:d.k==='npc'?'npc':'info'};dismissed=String(S.revelar.id);saveRevelar();toast('Mostrando de novo')}
+let dView='rev';
 /* ----- revelar ----- */
-let rv={img:'',titulo:'',texto:'',para:[]};
+let rv={img:'',titulo:'',texto:'',para:[],tipo:'info'};
 function revHTML(){const r=S.revelar;
  return `${r&&r.id?`<div class="mbox live"><h3>Mostrando agora <small>${r.para&&r.para.length?'só para '+r.para.map(i=>esc((H(i)||{}).nome||'')).join(', '):'para todos'}</small></h3>${r.img?`<img class="rvp" src="${esc(r.img)}" alt="">`:''}<p><b>${esc(r.titulo||'')}</b> ${esc(r.texto||'')}</p><button class="btn red" data-rhide>Esconder de todos</button></div>`:''}
  <div class="mbox"><h3>Mostrar para os jogadores <small>abre na tela de todo mundo</small></h3>
@@ -319,6 +373,7 @@ function revHTML(){const r=S.revelar;
  <label>Título <small>opcional</small><input id="rTi" value="${esc(rv.titulo)}" maxlength="60" placeholder="Ex.: Uma carta lacrada"></label>
  <label>Texto <small>opcional</small><textarea id="rTx" placeholder="Ex.: “Encontrem-me na Baía das Cinzas à meia-noite.”">${esc(rv.texto)}</textarea></label>
  ${Object.keys(S.best).length?`<p class="calc">Ou mostre um inimigo:</p><div class="row">${Object.entries(S.best).map(([id,b])=>`<button class="btn" data-rbest="${id}">${esc(b.nome)}</button>`).join('')}</div>`:''}
+ <p class="olab">O que é?</p><div class="chips"><button data-rtipo="info" aria-pressed="${rv.tipo!=='npc'}">📜 Informação · vai para o Diário</button><button data-rtipo="npc" aria-pressed="${rv.tipo==='npc'}">👤 Personagem ou NPC · cada um escolhe anotar</button></div>
  <p class="olab">Para quem?</p><div class="chk">${[{id:'',nome:'Todos'},...O.heroes().filter(h=>h.id!=='mestre'&&h.estado!=='morto')].map(h=>`<button class="pick tgt${(h.id?rv.para.includes(h.id):!rv.para.length)?' on':''}" data-rto="${h.id}">${h.id?`<img src="${esc(O.imgOf(h))}" alt="">`:'<i class="all">👥</i>'}<span>${esc(h.nome)}</span></button>`).join('')}</div>
  <button class="btn gold big" data-rshow>${rv.para.length?'Mostrar só para '+rv.para.map(i=>esc((H(i)||{}).nome||'')).join(', '):'Mostrar para todos'}</button></div>`}
 
@@ -327,6 +382,7 @@ async function upload(file,prefix){const im=await new Promise((res,rej)=>{const 
  const mx=1600,s=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
  const blob=await new Promise(r=>c.toBlob(b=>{if(b&&b.type==='image/webp')r(b);else c.toBlob(r,'image/jpeg',.86)},'image/webp',.85));return O.uploadImg(blob,prefix)}
 function onBodyChange(e){const t=e.target,c=S.combate;
+ if(t.dataset.cnota!==undefined){const s=O.sheet(O.me());if(s.caderno[+t.dataset.cnota]){s.caderno[+t.dataset.cnota].nota=t.value;O.persist();O.syncNow()}return}
  if(t.dataset.askill!==undefined){if(t.value)skillRoll(t.value,t.value);return}
  if(t.dataset.cpick){setup.cards[t.dataset.cpick]=t.checked}
  else if(t.dataset.ini&&c){const en=c.ordem.find(x=>x.k===t.dataset.ini);if(en){en.ini=+t.value||0;saveCombate()}}
@@ -336,6 +392,10 @@ function onBodyChange(e){const t=e.target,c=S.combate;
 const readBest=()=>({nome:$('bN').value.trim(),pv:+$('bPV').value||0,def:+$('bDef').value||0,ini:+$('bIni').value||0,nd:$('bND').value.trim(),tp:$('bTp').value.trim(),tam:$('bTam').value,pub:$('bPub').value,at:$('bAt').value,no:$('bNo').value});
 function onBodyClick(e){const b=e.target.closest('button');if(!b)return;const IV=window.OKJ_INV;if(IV&&S.tab==='loja'&&IV.lojaClick(e,paintTab))return;if(IV&&S.tab==='itens'&&IV.mestreClick(e))return;const d=b.dataset,c=S.combate;
  if(d.cview){cview=d.cview;paintTab();return}
+ if(d.dview){dView=d.dview;paintTab();return}
+ if(d.dshow){reshow(d.dshow);return}
+ if(d.ddelr){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Toque de novo';return}upsert('t_diario',d.ddelr,Object.assign({},S.diario[d.ddelr],{apagado:true}));delete S.diario[d.ddelr];paintTab();return}
+ if(d.cdel!==undefined){const s=O.sheet(O.me());s.caderno.splice(+d.cdel,1);O.persist();O.syncNow();paintTab();return}
  if(S.tab==='comb'&&!isM()&&actClick(d,b))return;
  if(d.akill){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Toque de novo: '+H(d.akill).nome+' morre de verdade';setTimeout(()=>{if(b.isConnected){b.dataset.ok='';b.textContent='✝ Marcar como morto'}},4000);return}O.kill&&O.kill(d.akill);arSel=null;setTimeout(paintTab,400);return}
  if(d.asel!==undefined){arSel=d.asel||null;paintTab();return}
@@ -361,8 +421,9 @@ function onBodyClick(e){const b=e.target.closest('button');if(!b)return;const IV
  else if('dsave' in d){const x={n:+$('dNum').value||0,dt:$('dDt').value,ti:$('dTi').value.trim(),re:$('dRe').value,te:$('dTe').value,xp:$('dXp').value};const id=dEdit.id||'s'+rid();S.diario[id]=x;upsert('t_diario',id,x).then(()=>toast('Sessão salva')).catch(()=>toast('Sem conexão'));dEdit=null;paintTab()}
  else if('ddel' in d){const id=dEdit.id;upsert('t_diario',id,Object.assign({},S.diario[id],{apagado:true}));delete S.diario[id];dEdit=null;paintTab()}
  else if('rclr' in d){rv.img='';paintTab()}
- else if(d.rbest){const bb=S.best[d.rbest];rv=Object.assign(rv,{img:bb.img||'',titulo:bb.nome,texto:''});paintTab()}
- else if('rshow' in d){rv.titulo=$('rTi').value.trim();rv.texto=$('rTx').value.trim();if(!rv.img&&!rv.titulo&&!rv.texto){toast('Escolha uma imagem ou escreva algo');return}S.revelar=Object.assign({id:Date.now()},rv);dismissed=String(S.revelar.id);saveRevelar();const who=rv.para.length?rv.para.map(i=>(H(i)||{}).nome).join(', '):'todos';rv={img:'',titulo:'',texto:'',para:[]};paintTab();toast('Mostrando para '+who)}
+ else if(d.rbest){const bb=S.best[d.rbest];rv=Object.assign(rv,{img:bb.img||'',titulo:bb.nome,texto:bb.pub||'',tipo:'npc'});paintTab()}
+ else if('rshow' in d){rv.titulo=$('rTi').value.trim();rv.texto=$('rTx').value.trim();if(!rv.img&&!rv.titulo&&!rv.texto){toast('Escolha uma imagem ou escreva algo');return}S.revelar=Object.assign({id:Date.now()},rv);S.revelar.src='r'+S.revelar.id;dismissed=String(S.revelar.id);saveRevelar();logReveal(S.revelar);const who=rv.para.length?rv.para.map(i=>(H(i)||{}).nome).join(', '):'todos';rv={img:'',titulo:'',texto:'',para:[],tipo:rv.tipo};paintTab();toast('Mostrando para '+who)}
+ else if(d.rtipo){rv.titulo=$('rTi').value;rv.texto=$('rTx').value;rv.tipo=d.rtipo;paintTab()}
  else if(d.rto!==undefined){rv.titulo=$('rTi').value;rv.texto=$('rTx').value;if(!d.rto)rv.para=[];else rv.para=rv.para.includes(d.rto)?rv.para.filter(x=>x!==d.rto):[...rv.para,d.rto];paintTab()}
  else if('rhide' in d){S.revelar={id:0};saveRevelar();paintTab()}}
 
