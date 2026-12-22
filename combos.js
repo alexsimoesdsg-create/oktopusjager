@@ -141,5 +141,7 @@ function refreshAll(id){const el=$('cbBox');if(el)el.innerHTML=listHTML(id);if(w
 /* liga nos containers da ficha e das infos */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cbo],[data-cbnew]');if(!b)return;const box=b.closest('[data-cbid]');if(!box)return;const id=box.dataset.cbid;
  if(b.dataset.cbo!==undefined){openView(id,+b.dataset.cbo);return}if('cbnew' in b.dataset)openBuilder(id,null)});
-window.OKJ_COMBO={dmgStats,isActive,kindOf,pwData,listHTML,openBuilder,openView,totals,combos,need};
+function partFor(s,i){const p=s.pw[i];if(!p)return null;const g=suggest('pw',p.n,s,p);const np={k:'pw',n:p.n,c:p.c,custom:p.custom,r:p.r,e:p.e,pm:g.pm,ba:g.ba,atr:g.atr,bd:g.bd,cena:!!g.cena,obs:g.obs||'',lv:0,ua:0,sag:(s.pw||[]).some(q=>q.n==='Arma Sagrada')};if(profOf(np))applyProf(s,np);return np}
+function affectsAttack(p){const P=profOf(p);if(P&&(P.atr||P.ba||P.die||P.units||P.furtivo||P.bdk||P.tormenta||P.dieUp))return true;const t=(pwData(p).r||'').toLowerCase();return /(teste de ataque|no ataque|no dano|de dano)/.test(t)&&/(ao (fazer|atacar|acertar)|quando (acerta|ataca))/.test(t)}
+window.OKJ_COMBO={partFor,affectsAttack,profOf,applyProf,dmgStats,isActive,kindOf,pwData,listHTML,openBuilder,openView,totals,combos,need};
 })();
