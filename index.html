@@ -746,6 +746,15 @@ body.quake{animation:quake .85s cubic-bezier(.36,.07,.19,.97)}
 .abgb{all:unset;cursor:pointer;margin-left:8px;font:700 11.5px Inter;color:var(--gold);border:1px solid #dba64f88;border-radius:6px;padding:2px 7px;background:#000a}
 .abgbox .chips button{font-size:12.5px}
 .cbsum{grid-template-columns:repeat(3,1fr)}.cbsum div:nth-child(3){grid-column:1/-1;order:4}.cbsum b{font-size:15px;overflow-wrap:anywhere}.cbsum div small:last-child:not(:first-child){display:block;font-size:10px;margin-top:2px}
+.cbpas{margin:6px 0;font-size:13px}.cbpas summary{cursor:pointer;color:var(--dim);padding:4px 0}.cbpas p{margin:4px 0;line-height:1.4}.aact.pas{opacity:.75}
+.cbprof{display:grid;gap:8px;margin:6px 0 8px;padding:8px;border-radius:8px;background:#1d150a;border:1px solid #dba64f44}
+.cbopt{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.cbopt span{font-weight:700;font-size:13.5px}.cbopt small{display:block;font-weight:500;color:var(--dim);font-size:11.5px}
+.cbopt .stp{display:flex;align-items:center;gap:6px}.cbopt .stp button{width:36px;height:36px;border-radius:8px;background:#2a100c;border:1px solid var(--gold);color:var(--gold);font-weight:800;clip-path:none;padding:0;min-height:0}.cbopt .stp b{min-width:20px;text-align:center}
+.cbopt .seg{display:flex;flex-wrap:wrap;gap:4px}.cbopt .seg button{min-height:34px;padding:4px 10px;font:700 12.5px Inter;border-radius:8px;background:#1a0a08;border:1px solid var(--line);color:var(--dim);clip-path:none}.cbopt .seg button[aria-pressed=true]{background:var(--gold);color:#1a0a08;border-color:var(--gold)}
+.cbopt0{margin:0;font-size:12px;color:var(--dim)}.cbprof .tg small{display:block;color:var(--dim);font-size:11.5px}
+.cbsum small{line-height:1.3}
+.cbval{margin:4px 0;font-weight:800;color:var(--gold);font-size:14px}.cbobs{margin:4px 0;font-size:12.5px;color:#f0d9a8;line-height:1.4}.cbman summary{cursor:pointer;color:var(--dim);font-size:12.5px;padding:4px 0}
+.dots{gap:14px}.dots i{position:relative;cursor:pointer}.dots i::after{content:"";position:absolute;inset:-6px}.dots i:hover{background:#dba64f99}.dots i:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 </style>
 <dialog id="mgd"><div class="dh"><h3 style="font-size:20px">Adicionar magia</h3><button class="btn ic" onclick="this.closest('dialog').close()" aria-label="Fechar">✕</button></div>
 <input id="mgQ" placeholder="Buscar magia por nome ou efeito (ex.: fogo, cura, invisível)" autocomplete="off" style="margin-top:10px">
@@ -888,13 +897,13 @@ function slotHTML(x){const d=x.dono&&H(x.dono),dead=x.estado==='morto';
 const NEWSLOT='<button class="slot" data-new="1"><div class="card newc"><div class="face front nc"><span>+</span><b>Nova carta</b><small>herói, parceiro ou NPC</small></div></div><b>Nova carta</b><span>Toque para criar</span></button>';
 function renderDeck(){const keep=slots[cur]?slots[cur].dataset.go:null;
  deck.innerHTML=HEROES.map(slotHTML).join('')+NEWSLOT;
- $('dots').innerHTML=HEROES.map(()=>'<i></i>').join('')+'<i class="nd"></i>';
+ $('dots').innerHTML=HEROES.map((h,k)=>`<i data-i="${k}" role="button" tabindex="0" title="${esc(h.nome)}" aria-label="Ir para ${esc(h.nome)}"></i>`).join('')+`<i class="nd" data-i="${HEROES.length}" role="button" tabindex="0" title="Nova carta" aria-label="Ir para Nova carta"></i>`;
  io.disconnect();slots=[...deck.children];slots.forEach(s=>io.observe(s));
  slots.forEach(b=>b.onclick=()=>{if(b.dataset.new)openEditor();else location.hash=b.dataset.go});
  markMe();if(keep){const i=slots.findIndex(s=>s.dataset.go===keep);if(i>=0){cur=i;requestAnimationFrame(()=>slots[i].scrollIntoView({inline:'center',block:'nearest'}))}}}
 renderDeck();
 const go=i=>{cur=(i+slots.length)%slots.length;slots[cur].scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})};
-$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+$('dots').onclick=e=>{const d=e.target.closest('[data-i]');if(d)go(+d.dataset.i)};$('dots').onkeydown=e=>{const d=e.target.closest('[data-i]');if(d&&(e.key==='Enter'||e.key===' ')){e.preventDefault();go(+d.dataset.i)}};$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
 addEventListener('keydown',e=>{if(!$('home').hidden){if(e.key==='ArrowLeft')go(cur-1);if(e.key==='ArrowRight')go(cur+1)}});
 
 
@@ -1643,7 +1652,7 @@ window.OKJ={skillParts:(id,n)=>{const s=sheet(id),k=SK.find(x=>x[0]===n);if(!k)r
  iniMod:id=>{const s=sheet(id),k=SK.find(x=>x[0]==='Iniciativa');try{return skillVal(s,k)}catch(e){return 0}},
  pv:id=>{const s=sheet(id);return {pv:num(s.pv),max:num(s.pvMax)}},
  setPV:(id,v)=>{const s=sheet(id);s.pv=v;persist();if(curId===id&&tab==='ficha'&&!typingIn($('pFicha')))renderSheet(id)}};
-{const sc=document.createElement('script');sc.src='mesa.js?v=10';document.body.appendChild(sc);const si=document.createElement('script');si.src='inventario.js?v=1';document.body.appendChild(si);const sc2=document.createElement('script');sc2.src='combos.js?v=2';sc2.onload=()=>{if(curId&&$('cbBox'))$('cbBox').innerHTML=window.OKJ_COMBO.listHTML(curId)};document.body.appendChild(sc2)}
+{const sc=document.createElement('script');sc.src='mesa.js?v=12';document.body.appendChild(sc);const si=document.createElement('script');si.src='inventario.js?v=1';document.body.appendChild(si);const sc2=document.createElement('script');sc2.src='combos.js?v=4';sc2.onload=()=>{if(curId&&$('cbBox'))$('cbBox').innerHTML=window.OKJ_COMBO.listHTML(curId)};document.body.appendChild(sc2)}
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>
