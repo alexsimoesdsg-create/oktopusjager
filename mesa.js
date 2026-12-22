@@ -1,0 +1,264 @@
+/* Oktopusjäger · Mesa: mapa 2.5D, combate, inimigos, rolagens, revelar e diário.
+   Usa o que o app principal expõe em window.OKJ. */
+(()=>{
+const O=window.OKJ;if(!O)return;
+const U=O.SBU,K=O.SBK,esc=O.esc,toast=O.toast;
+const $=i=>document.getElementById(i);
+const PREF=O.pref();
+const S={combate:null,revelar:null,pins:{},best:{},diario:{},rol:[],tab:'mapa',secret:[]};
+const isM=()=>!!PREF.mestre;
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const d20=()=>1+Math.floor(Math.random()*20);
+const H=O.H;
+
+/* ---------- API ---------- */
+async function api(path,opt){opt=opt||{};const r=await fetch(U+'/rest/v1/'+path,{method:opt.method||'GET',headers:Object.assign({apikey:K,'Content-Type':'application/json'},opt.headers||{}),body:opt.body,cache:'no-store'});if(!r.ok)throw new Error(path+' '+r.status);const t=await r.text();return t?JSON.parse(t):null}
+const upsert=(t,id,data)=>api(t+'?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{id,data,atualizado:new Date().toISOString()}])});
+const rows=t=>api(t+'?select=id,data,atualizado');
+async function loadAll(first){
+ const [est,pins,best,dia,rol]=await Promise.all([rows('t_estado'),rows('t_mapa'),rows('t_bestiario'),rows('t_diario'),api('t_rolagens?select=id,data,criado&order=id.desc&limit=40')]);
+ const J=JSON.stringify,old={c:J(S.combate),r:J(S.revelar),p:J(S.pins),b:J(S.best),d:J(S.diario),l:J((S.rol[0]||{}).id)};
+ est.forEach(r=>{if(r.id==='combate')S.combate=r.data;if(r.id==='revelar')S.revelar=r.data});
+ const pick=a=>{const o={};a.forEach(r=>{if(!r.data.apagado)o[r.id]=r.data});return o};
+ S.pins=pick(pins);S.best=pick(best);S.diario=pick(dia);S.rol=rol||[];
+ if(first){paintAll();combatChanged();paintReveal();return}
+ if(J(S.combate)!==old.c)combatChanged();
+ if(J(S.revelar)!==old.r)paintReveal();
+ if(J(S.pins)!==old.p)paintPins();
+ const quiet=!typingInMesa()&&!bEdit&&!dEdit&&!(S.tab==='comb'&&setup)&&!(S.tab==='rev');
+ if(quiet&&((S.tab==='best'&&J(S.best)!==old.b)||(S.tab==='diario'&&J(S.diario)!==old.d)||(S.tab==='rol'&&J((S.rol[0]||{}).id)!==old.l)))paintTab()}
+const saveCombate=()=>upsert('t_estado','combate',S.combate).catch(()=>toast('Sem conexão: combate não salvo'));
+const saveRevelar=()=>upsert('t_estado','revelar',S.revelar).catch(()=>toast('Sem conexão'));
+
+/* ---------- tempo real ---------- */
+let sb=null,rtOk=false;
+async function realtime(){try{const m=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');sb=m.createClient(U,K,{auth:{persistSession:false}});
+ const ch=sb.channel('mesa');
+ const on=(table,fn)=>ch.on('postgres_changes',{event:'*',schema:'public',table},p=>{try{fn(p.new||{},p)}catch(e){}});
+ on('t_estado',r=>{if(r.id==='combate'){const was=S.combate;S.combate=r.data;combatChanged(was)}if(r.id==='revelar'){S.revelar=r.data;paintReveal()}});
+ on('t_mapa',r=>{if(r.data&&!r.data.apagado)S.pins[r.id]=r.data;else delete S.pins[r.id];paintPins();if(S.tab==='mapa')paintPinList()});
+ on('t_bestiario',r=>{if(r.data&&!r.data.apagado)S.best[r.id]=r.data;else delete S.best[r.id];if(S.tab==='best')paintTab()});
+ on('t_diario',r=>{if(r.data&&!r.data.apagado)S.diario[r.id]=r.data;else delete S.diario[r.id];if(S.tab==='diario')paintTab()});
+ on('t_rolagens',r=>{if(!r.id||S.rol.some(x=>x.id===r.id))return;S.rol.unshift(r);S.rol=S.rol.slice(0,40);if(r.data&&r.data.dev!==DEV)toast(`🎲 ${r.data.w?r.data.w+' · ':''}${r.data.l}: ${r.data.t}`);if(S.tab==='rol')paintTab()});
+ on('t_cartas',()=>O.syncNow());on('t_fichas',()=>O.syncNow());
+ ch.subscribe(st=>{rtOk=st==='SUBSCRIBED'})}catch(e){rtOk=false}}
+setInterval(()=>{if(!rtOk&&!document.hidden)loadAll().catch(()=>{})},8000);
+
+/* ---------- rolagens da mesa ---------- */
+const DEV=(()=>{try{let d=localStorage.getItem('okj2.dev');if(!d){d=rid();localStorage.setItem('okj2.dev',d)}return d}catch(e){return rid()}})();
+window.OKJ_roll=(x)=>{if(!x)return;api('t_rolagens',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify([{data:{w:x.w||'',l:x.l,t:x.t,c:x.c||0,dev:DEV}}])}).catch(()=>{})};
+
+/* ---------- combate ---------- */
+function healthWord(e){if(e.pvMax<=0)return '';const p=e.pv/e.pvMax;return p<=0?'Caído':p<=.35?'Muito ferido':p<1?'Ferido':'Ileso'}
+function entryPV(e){if(e.tipo==='pc'){const p=O.pv(e.ref);return p}return {pv:e.pv,max:e.pvMax}}
+function sortOrder(c){const cur=c.ordem[c.vez]&&c.ordem[c.vez].k;c.ordem.sort((a,b)=>b.ini-a.ini||(a.tipo==='pc'?-1:1));if(cur)c.vez=Math.max(0,c.ordem.findIndex(e=>e.k===cur))}
+function alive(e){if(e.tipo==='pc'){const x=H(e.ref);return x&&x.estado!=='morto'}return e.pv>0}
+function step(dir){const c=S.combate;if(!c||!c.ordem.length)return;let n=0;do{c.vez+=dir;if(c.vez>=c.ordem.length){c.vez=0;c.rodada++;c.ordem.forEach(e=>e.cond=(e.cond||[]).filter(k=>!k.ate||k.ate>=c.rodada))}if(c.vez<0){c.vez=c.ordem.length-1;c.rodada=Math.max(1,c.rodada-1)}n++}while(!alive(c.ordem[c.vez])&&n<c.ordem.length*2);saveCombate();paintCombatBanner();if(S.tab==='comb')paintTab()}
+let lastVez='';
+function combatChanged(){paintCombatBanner();if(S.tab==='comb'&&!typingInMesa())paintTab();
+ const c=S.combate;if(c&&c.ativo){const e=c.ordem[c.vez];const key=c.rodada+':'+(e&&e.k);if(e&&key!==lastVez){lastVez=key;if(e.tipo==='pc'&&e.ref===O.me()){O.pattern([60,80,60,80,160]);toast('Sua vez, '+e.nome+'!')}}}}
+function paintCombatBanner(){let b=$('cbBan');const c=S.combate;
+ if(!c||!c.ativo||!c.ordem.length){if(b)b.hidden=true;return}
+ if(!b){b=document.createElement('button');b.id='cbBan';b.className='cbban';document.body.appendChild(b);b.onclick=()=>openMesa('comb')}
+ const e=c.ordem[c.vez]||{};const mine=e.tipo==='pc'&&e.ref===O.me();b.hidden=false;b.classList.toggle('mine',mine);
+ b.innerHTML=`⚔ Rodada ${c.rodada} · <b>${mine?'Sua vez!':'Vez de '+esc(e.nome||'')}</b>`}
+
+/* ---------- revelar ---------- */
+let dismissed=(()=>{try{return localStorage.getItem('okj2.rev')||''}catch(e){return ''}})();
+function paintReveal(){let o=$('revO');const r=S.revelar;
+ if(!r||!r.id||String(r.id)===dismissed){if(o)o.hidden=true;if(S.tab==='rev')paintTab();return}
+ if(!o){o=document.createElement('div');o.id='revO';o.className='revo';document.body.appendChild(o);o.onclick=e=>{if(e.target.closest('[data-revx]')||e.target===o){dismissed=String(S.revelar&&S.revelar.id);try{localStorage.setItem('okj2.rev',dismissed)}catch(_){}o.hidden=true}}}
+ o.hidden=false;o.innerHTML=`<div class="revc">${r.img?`<img src="${esc(r.img)}" alt="">`:''}${r.titulo?`<h3>${esc(r.titulo)}</h3>`:''}${r.texto?`<p>${esc(r.texto).replace(/\n/g,'<br>')}</p>`:''}<button class="btn gold" data-revx>Fechar</button></div>`;
+ O.pattern([30,60,30]);if(S.tab==='rev')paintTab()}
+
+/* ---------- painel ---------- */
+function typingInMesa(){const a=document.activeElement;return a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&$('mesa').contains(a)}
+const TABS=[['mapa','Mapa',0],['comb','Combate',0],['rol','Rolagens',0],['diario','Diário',0],['best','Inimigos',1],['rev','Revelar',1]];
+function buildShell(){if($('mesa'))return;const d=document.createElement('div');d.id='mesa';d.hidden=true;d.innerHTML=`
+ <header class="bar"><button class="btn ic" id="mX" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Mesa<small id="mSub">Mapa, combate e rolagens da campanha</small></h1><button class="btn" id="mMode"></button></header>
+ <nav class="mtabs" id="mTabs"></nav><section class="mbody" id="mBody"></section>`;
+ document.body.appendChild(d);
+ $('mX').onclick=closeMesa;
+ $('mMode').onclick=e=>{const b=e.currentTarget;if(isM()){PREF.mestre=false;O.savePref();paintAll();toast('Modo jogador');return}
+  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Toque de novo';b.classList.add('warn');setTimeout(()=>{b.dataset.arm='';paintMode()},3000);return}
+  PREF.mestre=true;O.savePref();b.dataset.arm='';paintAll();toast('Modo mestre ligado')};
+ $('mTabs').onclick=e=>{const b=e.target.closest('button');if(b){S.tab=b.dataset.t;paintAll()}};
+ $('mBody').addEventListener('click',onBodyClick);$('mBody').addEventListener('change',onBodyChange)}
+function paintMode(){const b=$('mMode');if(!b)return;b.classList.remove('warn');b.className='btn'+(isM()?' gold':'');b.textContent=isM()?'Mestre ✓':'Sou o mestre'}
+function paintAll(){paintCombatBanner();if(!$('mesa'))return;paintMode();if(!isM()&&TABS.find(t=>t[0]===S.tab)[2])S.tab='mapa';
+ $('mTabs').innerHTML=TABS.filter(t=>!t[2]||isM()).map(([k,n])=>`<button class="${S.tab===k?'on':''}" data-t="${k}">${n}</button>`).join('');
+ paintTab();paintCombatBanner();paintReveal()}
+function openMesa(t){buildShell();if(t)S.tab=t;$('mesa').hidden=false;document.body.classList.add('mesaon');paintAll();loadAll().catch(()=>toast('Sem conexão com a mesa'))}
+function closeMesa(){$('mesa').hidden=true;document.body.classList.remove('mesaon');stopMap()}
+
+function paintTab(){const B=$('mBody');if(!B||!$('mesa')||$('mesa').hidden)return;B.className='mbody t-'+S.tab;
+ if(S.tab!=='mapa')stopMap();
+ if(S.tab==='mapa')return paintMap();
+ if(S.tab==='comb')B.innerHTML=combatHTML();
+ if(S.tab==='rol')B.innerHTML=rolHTML();
+ if(S.tab==='best')B.innerHTML=bestHTML();
+ if(S.tab==='diario')B.innerHTML=diarioHTML();
+ if(S.tab==='rev')B.innerHTML=revHTML()}
+
+/* ----- combate (HTML) ----- */
+let setup=null;
+function combatHTML(){const c=S.combate;
+ if(!c||!c.ativo){
+  if(!isM())return `<div class="empty"><b>Nenhum combate agora</b><p>Quando o mestre começar um combate, a ordem de iniciativa aparece aqui e o app avisa quando for a sua vez.</p></div>`;
+  if(!setup){setup={cards:{},foes:{}};O.heroes().filter(h=>h.id!=='mestre'&&h.estado!=='morto'&&h.tipo!=='npc').forEach(h=>setup.cards[h.id]=true)}
+  const hs=O.heroes().filter(h=>h.id!=='mestre'&&h.estado!=='morto');const bs=Object.entries(S.best);
+  return `<div class="mbox"><h3>Começar combate</h3><p class="calc">1. Marque quem luta</p><div class="chk">${hs.map(h=>`<label class="pick"><input type="checkbox" data-cpick="${h.id}" ${setup.cards[h.id]?'checked':''}><img src="${esc(O.imgOf(h))}" alt=""><span>${esc(h.nome)}</span></label>`).join('')}</div>
+  <p class="calc">2. Escolha os inimigos (crie na aba Inimigos)</p>${bs.length?`<div class="foes">${bs.map(([id,b])=>`<div class="foe">${b.img?`<img src="${esc(b.img)}" alt="">`:'<i>☠</i>'}<span>${esc(b.nome)}<small>PV ${b.pv||0} · Def ${b.def||0}</small></span><div class="stp"><button data-fq="${id}" data-d="-1">−</button><b>${setup.foes[id]||0}</b><button data-fq="${id}" data-d="1">+</button></div></div>`).join('')}</div>`:'<p class="calc">Nenhum inimigo criado ainda.</p>'}
+  <button class="btn gold big" data-cstart>⚔ Rolar iniciativa e começar</button><p class="calc">O app rola 1d20 + Iniciativa de cada um. Você pode corrigir os números depois.</p></div>`}
+ const cur=c.ordem[c.vez]||{};
+ return `<div class="ctop"><div><small>Rodada</small><b>${c.rodada}</b></div><div class="cnow"><small>Agora</small><b>${esc(cur.nome||'')}</b></div></div>
+ ${isM()?`<div class="row cbtn"><button class="btn" data-cprev>‹ Voltar</button><button class="btn gold" data-cnext>Próximo turno ›</button></div>`:''}
+ <ol class="ini">${c.ordem.map((e,i)=>{const p=entryPV(e),dead=!alive(e),me=e.tipo==='pc'&&e.ref===O.me();const x=e.tipo==='pc'?H(e.ref):null;const img=x?O.imgOf(x):e.img;
+  const hp=e.tipo==='pc'||isM()?`<span class="hp">PV ${p.pv}/${p.max}</span>`:`<span class="hp w">${healthWord(e)}</span>`;
+  return `<li class="${i===c.vez?'now':''}${dead?' dead':''}${me?' me':''}"><div class="ih">${isM()?`<input type="number" class="inin" data-ini="${e.k}" value="${e.ini}">`:`<b class="inib">${e.ini}</b>`}${img?`<img src="${esc(img)}" alt="">`:'<i>☠</i>'}<div class="inm"><b>${esc(e.nome)}</b>${hp}<div class="bar2"><i style="width:${p.max?Math.max(0,Math.min(100,p.pv/p.max*100)):0}%"></i></div></div></div>
+  ${(e.cond||[]).length?`<div class="cds">${e.cond.map((k,j)=>`<span class="cd">${esc(k.n)}${k.ate?` · até rodada ${k.ate}`:''}${isM()?` <button data-cdx="${e.k}:${j}" aria-label="Tirar">×</button>`:''}</span>`).join('')}</div>`:''}
+  ${isM()?`<div class="iact"><button data-hp="${e.k}" data-d="-5">−5</button><button data-hp="${e.k}" data-d="-1">−1</button><button data-hp="${e.k}" data-d="1">+1</button><button data-hp="${e.k}" data-d="5">+5</button><select data-cadd="${e.k}"><option value="">+ condição</option>${O.CONDS.map(n=>`<option>${n}</option>`).join('')}</select><select data-cdur="${e.k}"><option value="1">1 rodada</option><option value="2">2 rodadas</option><option value="3">3 rodadas</option><option value="0">cena</option></select>${e.tipo==='npc'?`<button data-crm="${e.k}" aria-label="Tirar do combate">🗑</button>`:''}</div>`:''}</li>`}).join('')}</ol>
+ ${isM()?`<div class="row" style="margin-top:12px"><button class="btn" data-csort>Reordenar pela iniciativa</button><button class="btn red" data-cend>Encerrar combate</button></div>${Object.keys(S.best).length?`<div class="mbox"><h3>Chamar reforço</h3><div class="row">${Object.entries(S.best).map(([id,b])=>`<button class="btn" data-cadd1="${id}">+ ${esc(b.nome)}</button>`).join('')}</div></div>`:''}`:''}`}
+function startCombat(){const ordem=[];
+ Object.keys(setup.cards).filter(id=>setup.cards[id]&&H(id)).forEach(id=>{const x=H(id);ordem.push({k:'p_'+id,ref:id,tipo:'pc',nome:x.nome,ini:d20()+O.iniMod(id),cond:[]})});
+ Object.entries(setup.foes).forEach(([bid,q])=>{const b=S.best[bid];if(!b)return;for(let i=0;i<q;i++)ordem.push(foeEntry(b,bid,q>1?i+1:0))});
+ if(!ordem.length){toast('Marque pelo menos um participante');return}
+ S.combate={ativo:true,rodada:1,vez:0,ordem,inicio:Date.now()};sortOrder(S.combate);S.combate.vez=0;setup=null;saveCombate();lastVez='';combatChanged();toast('Combate começou!')}
+function foeEntry(b,bid,n){return {k:'e_'+rid(),bid,tipo:'npc',nome:b.nome+(n?' '+n:''),img:b.img||'',pv:+b.pv||1,pvMax:+b.pv||1,def:+b.def||0,ini:d20()+(+b.ini||0),cond:[]}}
+
+/* ----- rolagens ----- */
+function rolHTML(){const t=d=>new Date(d).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ return `${isM()?`<div class="mbox"><h3>Rolagem escondida <small>só você vê</small></h3><div class="row"><input id="srIn" value="1d20" style="max-width:140px" autocomplete="off"><button class="btn gold" data-sroll>Rolar escondido</button></div>${S.secret.length?`<div class="rlist">${S.secret.map(x=>`<div><span>${esc(x.e)} · ${x.h}</span><b>${x.t}</b></div>`).join('')}</div>`:''}</div>`:''}
+ <div class="mbox"><h3>Rolagens da mesa <small>toda rolagem feita no app aparece aqui</small></h3>${S.rol.length?`<div class="rlist">${S.rol.map(r=>`<div class="${r.data.c===1?'c20':r.data.c===-1?'c1':''}"><span>${esc(r.data.w?r.data.w+' · ':'')}${esc(r.data.l)} · ${t(r.criado)}</span><b>${r.data.t}</b></div>`).join('')}</div>`:'<p class="calc">Ninguém rolou ainda.</p>'}</div>`}
+
+/* ----- bestiário ----- */
+let bEdit=null;
+function bestHTML(){const bs=Object.entries(S.best).sort((a,b)=>(a[1].nome||'').localeCompare(b[1].nome||''));
+ if(bEdit){const b=bEdit.d;return `<div class="mbox"><h3>${bEdit.id?'Editar inimigo':'Novo inimigo'}</h3>
+  <div class="bimg">${b.img?`<img src="${esc(b.img)}" alt="">`:'<i>☠</i>'}<label class="btn" for="bFile">Imagem (opcional)</label><input type="file" id="bFile" accept="image/*" hidden></div>
+  <label>Nome<input id="bN" value="${esc(b.nome||'')}" maxlength="30" placeholder="Ex.: Goblin Saqueador"></label>
+  <div class="g3"><label>PV<input id="bPV" type="number" value="${b.pv||''}"></label><label>Defesa<input id="bDef" type="number" value="${b.def||''}"></label><label>Iniciativa<input id="bIni" type="number" value="${b.ini||''}" placeholder="+0"></label></div>
+  <label>ND <small>nível de desafio</small><input id="bND" value="${esc(b.nd||'')}" maxlength="6" placeholder="Ex.: 1/2"></label>
+  <label>Ataques<textarea id="bAt" placeholder="Ex.: Lança +6 (1d8+3)">${esc(b.at||'')}</textarea></label>
+  <label>Anotações do mestre<textarea id="bNo" placeholder="Táticas, fraquezas, tesouro…">${esc(b.no||'')}</textarea></label>
+  <div class="row"><button class="btn gold" data-bsave>Salvar</button><button class="btn" data-bcancel>Cancelar</button>${bEdit.id?'<button class="btn ghost" data-bdel>Apagar</button>':''}</div></div>`}
+ return `<div class="row" style="margin-bottom:10px"><button class="btn gold" data-bnew>+ Novo inimigo</button></div>${bs.length?`<div class="blist">${bs.map(([id,b])=>`<button class="bitem" data-bedit="${id}">${b.img?`<img src="${esc(b.img)}" alt="">`:'<i>☠</i>'}<span><b>${esc(b.nome)}</b><small>${b.nd?'ND '+esc(b.nd)+' · ':''}PV ${b.pv||0} · Def ${b.def||0} · Ini ${b.ini>=0?'+':''}${b.ini||0}</small></span></button>`).join('')}</div>`:'<div class="empty"><b>Seu bestiário está vazio</b><p>Crie inimigos e NPCs uma vez e reutilize em qualquer combate.</p></div>'}`}
+
+/* ----- diário ----- */
+let dEdit=null;
+function diarioHTML(){const ds=Object.entries(S.diario).sort((a,b)=>(b[1].n||0)-(a[1].n||0));
+ if(dEdit){const d=dEdit.d;return `<div class="mbox"><h3>${dEdit.id?'Editar sessão':'Nova sessão'}</h3><div class="g2"><label>Sessão nº<input id="dNum" type="number" value="${d.n||''}"></label><label>Data<input id="dDt" type="date" value="${esc(d.dt||'')}"></label></div>
+  <label>Título<input id="dTi" value="${esc(d.ti||'')}" maxlength="60" placeholder="Ex.: A queda de Meteora"></label>
+  <label>O que aconteceu<textarea id="dRe" style="min-height:140px">${esc(d.re||'')}</textarea></label>
+  <div class="g2"><label>Tesouro<input id="dTe" value="${esc(d.te||'')}" placeholder="Ex.: T$ 300, Anel do capitão"></label><label>XP / níveis<input id="dXp" value="${esc(d.xp||'')}" placeholder="Ex.: todos sobem para 7"></label></div>
+  <div class="row"><button class="btn gold" data-dsave>Salvar</button><button class="btn" data-dcancel>Cancelar</button>${dEdit.id?'<button class="btn ghost" data-ddel>Apagar</button>':''}</div></div>`}
+ return `${isM()?'<div class="row" style="margin-bottom:10px"><button class="btn gold" data-dnew>+ Registrar sessão</button></div>':''}${ds.length?ds.map(([id,d])=>`<article class="mbox ses"><h3>${d.n?'Sessão '+d.n+' · ':''}${esc(d.ti||'Sem título')}<small>${d.dt?new Date(d.dt+'T12:00').toLocaleDateString('pt-BR'):''}</small></h3>${d.re?`<p>${esc(d.re).replace(/\n/g,'<br>')}</p>`:''}${d.te||d.xp?`<p class="calc">${d.te?'💰 '+esc(d.te):''}${d.te&&d.xp?' · ':''}${d.xp?'⭐ '+esc(d.xp):''}</p>`:''}${isM()?`<button class="btn" data-dedit="${id}">Editar</button>`:''}</article>`).join(''):'<div class="empty"><b>Nenhuma sessão registrada</b><p>O resumo de cada sessão fica aqui para a mesa relembrar.</p></div>'}`}
+
+/* ----- revelar ----- */
+let rv={img:'',titulo:'',texto:''};
+function revHTML(){const r=S.revelar;
+ return `${r&&r.id?`<div class="mbox live"><h3>Mostrando agora</h3>${r.img?`<img class="rvp" src="${esc(r.img)}" alt="">`:''}<p><b>${esc(r.titulo||'')}</b> ${esc(r.texto||'')}</p><button class="btn red" data-rhide>Esconder de todos</button></div>`:''}
+ <div class="mbox"><h3>Mostrar para os jogadores <small>abre na tela de todo mundo</small></h3>
+ <div class="bimg">${rv.img?`<img src="${esc(rv.img)}" alt="">`:'<i>🖼</i>'}<label class="btn" for="rFile">Escolher imagem</label><input type="file" id="rFile" accept="image/*" hidden>${rv.img?'<button class="btn ghost" data-rclr>Tirar imagem</button>':''}</div>
+ <label>Título <small>opcional</small><input id="rTi" value="${esc(rv.titulo)}" maxlength="60" placeholder="Ex.: Uma carta lacrada"></label>
+ <label>Texto <small>opcional</small><textarea id="rTx" placeholder="Ex.: “Encontrem-me na Baía das Cinzas à meia-noite.”">${esc(rv.texto)}</textarea></label>
+ ${Object.keys(S.best).length?`<p class="calc">Ou mostre um inimigo:</p><div class="row">${Object.entries(S.best).map(([id,b])=>`<button class="btn" data-rbest="${id}">${esc(b.nome)}</button>`).join('')}</div>`:''}
+ <button class="btn gold big" data-rshow>Mostrar para todos</button></div>`}
+
+/* ----- eventos ----- */
+async function upload(file,prefix){const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)});
+ const mx=1600,s=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ const blob=await new Promise(r=>c.toBlob(b=>{if(b&&b.type==='image/webp')r(b);else c.toBlob(r,'image/jpeg',.86)},'image/webp',.85));return O.uploadImg(blob,prefix)}
+function onBodyChange(e){const t=e.target,c=S.combate;
+ if(t.dataset.cpick){setup.cards[t.dataset.cpick]=t.checked}
+ else if(t.dataset.ini&&c){const en=c.ordem.find(x=>x.k===t.dataset.ini);if(en){en.ini=+t.value||0;saveCombate()}}
+ else if(t.dataset.cadd&&c&&t.value){const en=c.ordem.find(x=>x.k===t.dataset.cadd);const dur=+$('mBody').querySelector(`[data-cdur="${t.dataset.cadd}"]`).value;en.cond=en.cond||[];en.cond.push({n:t.value,ate:dur?c.rodada+dur:0});saveCombate();paintTab()}
+ else if(t.id==='bFile'&&t.files[0]){bEdit.d=Object.assign(bEdit.d,readBest());toast('Enviando imagem…');upload(t.files[0],'b'+rid()).then(u=>{bEdit.d.img=u;paintTab()}).catch(()=>toast('Não deu para enviar a imagem'))}
+ else if(t.id==='rFile'&&t.files[0]){rv.titulo=$('rTi').value;rv.texto=$('rTx').value;toast('Enviando imagem…');upload(t.files[0],'r'+rid()).then(u=>{rv.img=u;paintTab()}).catch(()=>toast('Não deu para enviar a imagem'))}}
+const readBest=()=>({nome:$('bN').value.trim(),pv:+$('bPV').value||0,def:+$('bDef').value||0,ini:+$('bIni').value||0,nd:$('bND').value.trim(),at:$('bAt').value,no:$('bNo').value});
+function onBodyClick(e){const b=e.target.closest('button');if(!b)return;const d=b.dataset,c=S.combate;
+ if(d.fq){setup.foes[d.fq]=Math.max(0,(setup.foes[d.fq]||0)+(+d.d));paintTab()}
+ else if('cstart' in d)startCombat();
+ else if('cnext' in d)step(1);else if('cprev' in d)step(-1);
+ else if('csort' in d){sortOrder(c);saveCombate();paintTab()}
+ else if('cend' in d){if(d.arm!=='1'){d.arm='1';b.textContent='Toque de novo para encerrar';setTimeout(()=>{if(b.isConnected){d.arm='';b.textContent='Encerrar combate'}},3000);return}c.ativo=false;saveCombate();paintAll();toast('Combate encerrado')}
+ else if(d.hp&&c){const en=c.ordem.find(x=>x.k===d.hp);if(!en)return;if(en.tipo==='pc'){const p=O.pv(en.ref);O.setPV(en.ref,Math.min(p.max||9999,p.pv+(+d.d)))}else{en.pv=Math.min(en.pvMax,en.pv+(+d.d));saveCombate()}paintTab()}
+ else if(d.cdx&&c){const [k,j]=d.cdx.split(':');const en=c.ordem.find(x=>x.k===k);en.cond.splice(+j,1);saveCombate();paintTab()}
+ else if(d.crm&&c){c.ordem=c.ordem.filter(x=>x.k!==d.crm);c.vez=Math.min(c.vez,c.ordem.length-1);saveCombate();paintTab()}
+ else if(d.cadd1&&c){const bb=S.best[d.cadd1];const n=c.ordem.filter(x=>x.bid===d.cadd1).length+1;c.ordem.push(foeEntry(bb,d.cadd1,n));sortOrder(c);saveCombate();paintTab();toast(bb.nome+' entrou no combate')}
+ else if('sroll' in d){const ex=$('srIn').value;const terms=O.parseRoll(ex);if(!terms){toast('Use algo como 1d20+5');return}let t=0;terms.forEach(x=>{if(x.d){for(let i=0;i<x.n;i++)t+=x.s*(1+Math.floor(Math.random()*x.d))}else t+=x.k});S.secret.unshift({e:ex,t,h:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})});S.secret=S.secret.slice(0,8);paintTab()}
+ else if('bnew' in d){bEdit={id:null,d:{}};paintTab()}
+ else if(d.bedit){bEdit={id:d.bedit,d:Object.assign({},S.best[d.bedit])};paintTab()}
+ else if('bcancel' in d){bEdit=null;paintTab()}
+ else if('bsave' in d){const x=Object.assign(bEdit.d,readBest());if(!x.nome){toast('Dê um nome');return}const id=bEdit.id||'b'+rid();S.best[id]=x;upsert('t_bestiario',id,x).then(()=>toast('Inimigo salvo')).catch(()=>toast('Sem conexão'));bEdit=null;paintTab()}
+ else if('bdel' in d){const id=bEdit.id;S.best[id].apagado=true;upsert('t_bestiario',id,S.best[id]);delete S.best[id];bEdit=null;paintTab()}
+ else if('dnew' in d){const n=Math.max(0,...Object.values(S.diario).map(x=>+x.n||0))+1;dEdit={id:null,d:{n,dt:new Date().toISOString().slice(0,10)}};paintTab()}
+ else if(d.dedit){dEdit={id:d.dedit,d:Object.assign({},S.diario[d.dedit])};paintTab()}
+ else if('dcancel' in d){dEdit=null;paintTab()}
+ else if('dsave' in d){const x={n:+$('dNum').value||0,dt:$('dDt').value,ti:$('dTi').value.trim(),re:$('dRe').value,te:$('dTe').value,xp:$('dXp').value};const id=dEdit.id||'s'+rid();S.diario[id]=x;upsert('t_diario',id,x).then(()=>toast('Sessão salva')).catch(()=>toast('Sem conexão'));dEdit=null;paintTab()}
+ else if('ddel' in d){const id=dEdit.id;upsert('t_diario',id,Object.assign({},S.diario[id],{apagado:true}));delete S.diario[id];dEdit=null;paintTab()}
+ else if('rclr' in d){rv.img='';paintTab()}
+ else if(d.rbest){const bb=S.best[d.rbest];rv={img:bb.img||'',titulo:bb.nome,texto:''};paintTab()}
+ else if('rshow' in d){rv.titulo=$('rTi').value.trim();rv.texto=$('rTx').value.trim();if(!rv.img&&!rv.titulo&&!rv.texto){toast('Escolha uma imagem ou escreva algo');return}S.revelar=Object.assign({id:Date.now()},rv);dismissed=String(S.revelar.id);saveRevelar();rv={img:'',titulo:'',texto:''};paintTab();toast('Mostrando para todos')}
+ else if('rhide' in d){S.revelar={id:0};saveRevelar();paintTab()}}
+
+/* ---------- mapa 2.5D ---------- */
+const MAP={W:10.66,H:8,scale:.55,src:'mapa.webp',alt:'altura.webp',nrm:'normal.webp'};
+let M=null,pinSel=null,pinEdit=false;
+function paintMap(){const B=$('mBody');
+ if(!M||!B.querySelector('#mapWrap')){B.innerHTML=`<div id="mapWrap"><canvas id="mapC"></canvas><div id="pins"></div><div class="mapui"><div class="mhint" id="mHint">Arraste para mover · pinça para aproximar e girar</div>${isM()?`<button class="btn ${pinEdit?'gold':''}" id="pinMode">${pinEdit?'Toque no mapa para marcar':'+ Marcar local'}</button>`:''}</div><div class="pinbox" id="pinBox" hidden></div><div class="mload" id="mLoad">Carregando mapa…</div></div>`;startMap()}
+ else{paintPins();const pm=$('pinMode');if(pm){pm.className='btn'+(pinEdit?' gold':'');pm.textContent=pinEdit?'Toque no mapa para marcar':'+ Marcar local'}}
+ const pm=$('pinMode');if(pm)pm.onclick=()=>{pinEdit=!pinEdit;paintMap()}}
+function paintPinList(){}
+async function startMap(){
+ let THREE,MC;try{THREE=await import('three');MC=(await import('three/addons/controls/MapControls.js')).MapControls}catch(e){$('mLoad').textContent='Não deu para carregar o mapa 3D (sem internet?)';return}
+ const wrap=$('mapWrap');if(!wrap)return;const cv=$('mapC');
+ const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false});R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputColorSpace=THREE.SRGBColorSpace;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0x0d1c22);scene.fog=new THREE.Fog(0x0d1c22,14,30);
+ const cam=new THREE.PerspectiveCamera(42,1,.1,100);cam.position.set(0,8.2,6.4);
+ const ld=new THREE.TextureLoader();const load=u=>new Promise((res,rej)=>ld.load(u,res,undefined,rej));
+ let tex,alt,nrm;try{[tex,alt,nrm]=await Promise.all([load(MAP.src),load(MAP.alt),load(MAP.nrm)])}catch(e){$('mLoad').textContent='Não deu para carregar a imagem do mapa';return}
+ tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=R.capabilities.getMaxAnisotropy();
+ const geo=new THREE.PlaneGeometry(MAP.W,MAP.H,480,360);geo.rotateX(-Math.PI/2);
+ const mat=new THREE.MeshStandardMaterial({map:tex,displacementMap:alt,displacementScale:MAP.scale,normalMap:nrm,normalScale:new THREE.Vector2(1.4,1.4),roughness:.92,metalness:0});
+ const mesh=new THREE.Mesh(geo,mat);scene.add(mesh);
+ const base=new THREE.Mesh(new THREE.PlaneGeometry(60,60).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0x2c4a52,roughness:1}));base.position.y=-.02;scene.add(base);
+ scene.add(new THREE.HemisphereLight(0xe6eeff,0x2a1a0c,1.05));const sun=new THREE.DirectionalLight(0xfff0d8,2.1);sun.position.set(-6,7,-3);scene.add(sun);
+ const ctl=new MC(cam,cv);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.maxPolarAngle=1.12;ctl.minDistance=2.2;ctl.maxDistance=16;ctl.screenSpacePanning=false;
+ // amostrar altura para pinos
+ const hc=document.createElement('canvas'),hi=alt.image;hc.width=hi.width;hc.height=hi.height;const hx=hc.getContext('2d');hx.drawImage(hi,0,0);const hd=hx.getImageData(0,0,hc.width,hc.height).data;
+ const hAt=(u,v)=>{const x=Math.max(0,Math.min(hc.width-1,Math.round(u*(hc.width-1)))),y=Math.max(0,Math.min(hc.height-1,Math.round(v*(hc.height-1))));return hd[(y*hc.width+x)*4]/255*MAP.scale};
+ const toW=(u,v)=>new THREE.Vector3((u-.5)*MAP.W,hAt(u,v)+.04,(v-.5)*MAP.H);
+ const ray=new THREE.Raycaster();
+ const pick=(cx,cy)=>{const r=cv.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1),cam);let y=.15,p=new THREE.Vector3();for(let i=0;i<4;i++){const pl=new THREE.Plane(new THREE.Vector3(0,1,0),-y);if(!ray.ray.intersectPlane(pl,p))return null;const u=p.x/MAP.W+.5,v=p.z/MAP.H+.5;if(u<0||u>1||v<0||v>1)return null;y=hAt(u,v)}return {u:p.x/MAP.W+.5,v:p.z/MAP.H+.5}};
+ let down=null;cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:e.timeStamp}});
+ cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>7||e.timeStamp-down.t>500)return;
+  if(pinEdit&&isM()){const p=pick(e.clientX,e.clientY);if(p){pinSel={id:null,d:{u:p.u,v:p.v,nome:'',nota:'',img:'',rev:false}};openPin(true)}}else closePin()});
+ let framed=false;const resize=()=>{const w=wrap.clientWidth,h=wrap.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();if(!framed&&w&&h){framed=true;const vf=cam.fov*Math.PI/180,hf=2*Math.atan(Math.tan(vf/2)*cam.aspect),d=Math.min(15,Math.max(MAP.H*.62/Math.tan(vf/2),MAP.W*.5/Math.tan(hf/2))*.92);cam.position.set(0,d*.8,d*.6);ctl.target.set(0,0,0);ctl.update()}};
+ const ro=new ResizeObserver(resize);ro.observe(wrap);resize();
+ const v=new THREE.Vector3();let raf=0;
+ const loop=()=>{raf=requestAnimationFrame(loop);ctl.update();R.render(scene,cam);
+  const r=wrap.clientWidth,h=wrap.clientHeight;document.querySelectorAll('#pins .pin').forEach(el=>{const p=S.pins[el.dataset.id];if(!p)return;v.copy(toW(p.u,p.v)).project(cam);const vis=v.z<1&&Math.abs(v.x)<1.1&&Math.abs(v.y)<1.1;el.style.display=vis?'':'none';if(vis)el.style.transform=`translate(${(v.x*.5+.5)*r}px,${(-v.y*.5+.5)*h}px)`})};
+ M={R,scene,cam,ctl,ro,stop:()=>{cancelAnimationFrame(raf);ro.disconnect();ctl.dispose();R.dispose();geo.dispose();mat.dispose();tex.dispose();alt.dispose();nrm.dispose()}};
+ $('mLoad').remove();paintPins();loop();
+ setTimeout(()=>{const hh=$('mHint');if(hh)hh.style.opacity=0},5000)}
+function stopMap(){if(M){M.stop();M=null}}
+function paintPins(){const P=$('pins');if(!P)return;const list=Object.entries(S.pins).filter(([,p])=>isM()||p.rev);
+ P.innerHTML=list.map(([id,p])=>`<button class="pin${p.rev?'':' hid'}" data-id="${id}"><i></i><span>${esc(p.nome||'Local')}</span></button>`).join('');
+ P.querySelectorAll('.pin').forEach(b=>b.onclick=e=>{e.stopPropagation();pinSel={id:b.dataset.id,d:Object.assign({},S.pins[b.dataset.id])};openPin(false)})}
+function openPin(edit){const B=$('pinBox');if(!B||!pinSel)return;const p=pinSel.d;B.hidden=false;
+ if(edit&&isM()){B.innerHTML=`<h3>${pinSel.id?'Editar local':'Novo local'}</h3><label>Nome<input id="pN" value="${esc(p.nome)}" maxlength="40" placeholder="Ex.: Cicatriz de Vlask"></label><label>Descrição<textarea id="pT" placeholder="O que os jogadores sabem deste lugar">${esc(p.nota)}</textarea></label><div class="bimg">${p.img?`<img src="${esc(p.img)}" alt="">`:''}<label class="btn" for="pF">Imagem do local</label><input type="file" id="pF" accept="image/*" hidden></div><label class="tg"><input type="checkbox" id="pR" ${p.rev?'checked':''}> Jogadores podem ver</label><div class="row"><button class="btn gold" id="pS">Salvar</button><button class="btn" id="pC">Cancelar</button>${pinSel.id?'<button class="btn ghost" id="pD">Apagar</button>':''}</div>`;
+  $('pF').onchange=ev=>{const f=ev.target.files[0];if(!f)return;p.nome=$('pN').value;p.nota=$('pT').value;p.rev=$('pR').checked;toast('Enviando imagem…');upload(f,'p'+rid()).then(u=>{p.img=u;openPin(true)}).catch(()=>toast('Não deu para enviar'))};
+  $('pS').onclick=()=>{p.nome=$('pN').value.trim()||'Local';p.nota=$('pT').value;p.rev=$('pR').checked;const id=pinSel.id||'m'+rid();S.pins[id]=p;upsert('t_mapa',id,p).catch(()=>toast('Sem conexão'));pinEdit=false;closePin();paintMap();toast('Local salvo')};
+  $('pC').onclick=closePin;if($('pD'))$('pD').onclick=()=>{upsert('t_mapa',pinSel.id,Object.assign({},p,{apagado:true}));delete S.pins[pinSel.id];closePin();paintPins()};return}
+ B.innerHTML=`${p.img?`<img class="pimg" src="${esc(p.img)}" alt="">`:''}<h3>${esc(p.nome)}${isM()&&!p.rev?' <small>(escondido)</small>':''}</h3>${p.nota?`<p>${esc(p.nota).replace(/\n/g,'<br>')}</p>`:''}<div class="row">${isM()?'<button class="btn" id="pE">Editar</button><button class="btn" id="pV">Mostrar a todos</button>':''}<button class="btn" id="pC">Fechar</button></div>`;
+ $('pC').onclick=closePin;if($('pE'))$('pE').onclick=()=>openPin(true);
+ if($('pV'))$('pV').onclick=()=>{S.revelar={id:Date.now(),img:p.img||'',titulo:p.nome,texto:p.nota||''};dismissed=String(S.revelar.id);saveRevelar();toast('Mostrando '+p.nome+' para todos')}}
+function closePin(){const B=$('pinBox');if(B)B.hidden=true;pinSel=null}
+
+/* ---------- entrada ---------- */
+window.OKJ_openMesa=openMesa;
+const mb=$('mesaBtn');if(mb)mb.onclick=()=>openMesa();
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('mesa')&&!$('mesa').hidden){if(pinSel)closePin();else closeMesa()}});
+loadAll(true).catch(()=>{});realtime();
+})();

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <title>Oktopusjäger · teste</title>
 <meta name="claude:search" content="Coleção de cartas da Season 01 de Oktopusjäger em 3D, num visual de vitral vermelho, dourado e preto com o polvo da marca. Uma carta por tela no carrossel; aberta, ela ocupa a tela, gira com o dedo ou com o giroscópio, brilha holográfica e mostra o nível do herói, que sobe com a campanha. Cada personagem tem ficha de Tormenta 20 com condições e rolagem de dados direto das perícias e ataques. Parece um app de cartas colecionáveis e mesa de RPG.">
 <meta name="theme-color" content="#0a0404">
@@ -132,7 +133,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 <main id="home">
   <div class="top"><button class="btn tb l" id="instBtn" hidden>Instalar app</button><button class="btn ic tb r" id="fsBtn" aria-label="Tela cheia" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><img src="logo.svg" alt="Oktopusjäger"><div class="season">Season 01</div></div>
   <div class="deck" id="deck"></div>
-  <div class="nav"><button class="btn ic" id="prev" aria-label="Carta anterior">‹</button><div class="dots" id="dots"></div><button class="btn ic" id="next" aria-label="Próxima carta">›</button></div>
+  <div class="nav"><button class="btn ic" id="prev" aria-label="Carta anterior">‹</button><div class="dots" id="dots"></div><button class="btn ic" id="next" aria-label="Próxima carta">›</button><button class="btn gold" id="mesaBtn">⚔ Mesa</button></div>
 </main>
 
 <style>
@@ -276,6 +277,72 @@ select{width:100%;font:16px Inter;color:var(--ink);background:#0c0504;border:1px
 #shatter .shd{position:absolute;background-size:cover;background-position:center;will-change:transform,opacity}
 .card.shake{animation:shake .32s linear}
 @keyframes shake{20%{translate:-5px 2px}40%{translate:6px -3px}60%{translate:-4px 3px}80%{translate:3px -2px}}
+</style>
+<style>
+/* ===== mesa ===== */
+#mesaBtn{font-size:15px;padding:0 12px}
+#mesa{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column}
+#mesa[hidden]{display:none}
+body.mesaon{overflow:hidden}
+.mtabs{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;border-bottom:1px solid var(--line);flex:none;scrollbar-width:none}
+.mtabs button{flex:none;min-height:40px;padding:0 14px;background:#1a0b09;border:1px solid var(--line);color:var(--ink);font:800 italic 15px var(--tg);text-transform:uppercase}
+.mtabs button.on{background:var(--gold);color:#1c0905;border-color:var(--gold)}
+.mbody{flex:1;min-height:0;overflow:auto;padding:12px 12px calc(20px + var(--bot));max-width:760px;width:100%;margin:0 auto}
+.mbody.t-mapa{max-width:none;padding:0;overflow:hidden;position:relative}
+.mbox{border:1px solid var(--line);background:var(--panel);padding:14px;margin-bottom:12px;display:grid;gap:10px}
+.mbox h3{font-size:18px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}.mbox h3 small{font:500 12px Inter;color:var(--dim)}
+.mbox label small{font:500 12px Inter;text-transform:none;color:var(--dim)}
+.btn.big{min-height:52px;font-size:18px}
+.empty{text-align:center;padding:40px 16px;color:var(--dim)}.empty b{display:block;font:22px var(--hd);color:var(--ink);margin-bottom:6px}
+.chk{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.pick{position:relative;display:grid;gap:4px;justify-items:center;text-align:center;font:800 italic 13px var(--tg);text-transform:uppercase;color:var(--ink);cursor:pointer}
+.pick input{position:absolute;opacity:0}.pick img{width:100%;aspect-ratio:3/5;object-fit:cover;border:2px solid transparent;opacity:.45;filter:grayscale(.7)}
+.pick input:checked+img{border-color:var(--gold);opacity:1;filter:none}
+.foes{display:grid;gap:6px}.foe{display:flex;align-items:center;gap:10px;background:#0c0504;border:1px solid var(--line);padding:6px}
+.foe img,.foe>i,.bitem img,.bitem>i{width:44px;height:44px;object-fit:cover;flex:none;display:grid;place-items:center;font-style:normal;background:#1a0b09}
+.foe span,.bitem span{flex:1;display:grid;font:800 italic 16px var(--tg);text-transform:uppercase;text-align:left}.foe small,.bitem small{font:500 12px Inter;text-transform:none;color:var(--dim)}
+.stp{display:flex;align-items:center;gap:6px}.stp button{width:36px;height:36px;background:#2a100c;color:var(--ink);font:800 18px var(--tg)}.stp b{min-width:22px;text-align:center;font:20px var(--hd)}
+.ctop{display:flex;gap:10px;margin-bottom:10px}.ctop>div{border:1px solid var(--line);background:var(--panel);padding:8px 12px}.ctop small{display:block;font:700 italic 12px var(--tg);text-transform:uppercase;color:var(--dim)}.ctop b{font:26px var(--hd)}.ctop .cnow{flex:1}.ctop .cnow b{color:var(--gold)}
+.cbtn .btn{flex:1}
+.ini{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.ini li{border:1px solid var(--line);background:var(--panel);padding:8px}
+.ini li.now{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 18px #dba64f33}
+.ini li.me .inm b::after{content:' (você)';color:var(--gold);font-size:13px}
+.ini li.dead{opacity:.5}.ini li.dead img{filter:grayscale(1)}
+.ih{display:flex;align-items:center;gap:10px}
+.ih img,.ih>i{width:44px;height:60px;object-fit:cover;flex:none;display:grid;place-items:center;background:#1a0b09;font-style:normal}
+.inin{width:56px;text-align:center;font:20px var(--hd);padding:6px 2px}.inib{width:44px;text-align:center;font:22px var(--hd);color:var(--gold)}
+.inm{flex:1;display:grid;gap:3px}.inm b{font:800 italic 17px var(--tg);text-transform:uppercase}
+.hp{font:500 13px Inter;color:var(--dim)}.hp.w{color:#ffb38a}
+.bar2{height:5px;background:#2a100c}.bar2 i{display:block;height:100%;background:linear-gradient(90deg,#b4261d,#e0473a)}
+.cds{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.cd{font:700 italic 12px var(--tg);text-transform:uppercase;background:#3a1510;padding:4px 8px}.cd button{background:none;color:var(--ink);font-weight:800;padding:0 2px}
+.iact{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.iact button{min-width:40px;height:36px;background:#2a100c;color:var(--ink);font:800 15px var(--tg)}.iact select{width:auto;flex:1;min-width:120px;padding:6px;margin:0;font-size:14px}
+.rlist{display:grid;gap:2px}.rlist div{display:flex;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid #2a100c}.rlist span{color:var(--dim);font-size:14px}.rlist b{font:20px var(--hd)}.rlist .c20 b{color:var(--gold)}.rlist .c1 b{color:#ff6b5b}
+.blist{display:grid;gap:6px}.bitem{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);padding:8px;color:var(--ink)}
+.bimg{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.bimg img{width:90px;height:90px;object-fit:cover}.bimg>i{width:90px;height:90px;display:grid;place-items:center;background:#1a0b09;font-style:normal;font-size:30px}
+.ses p{margin:0;line-height:1.5}
+.live{border-color:var(--gold)}.rvp{max-width:100%;max-height:200px;object-fit:contain}
+.cbban{position:fixed;left:50%;top:calc(6px + var(--top));transform:translateX(-50%);z-index:55;background:#1a0b09ee;border:1px solid var(--gold);color:var(--ink);font:800 italic 14px var(--tg);text-transform:uppercase;padding:8px 14px;backdrop-filter:blur(8px);white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+.cbban b{color:var(--gold)}.cbban.mine{background:var(--gold);color:#1c0905;animation:pulse 1.2s ease-in-out infinite}.cbban.mine b{color:#1c0905}
+@keyframes pulse{50%{box-shadow:0 0 0 6px #dba64f44}}
+body.mesaon .cbban{display:none}
+.revo{position:fixed;inset:0;z-index:90;background:#000c;display:grid;place-items:center;padding:20px;backdrop-filter:blur(6px);animation:fadein .4s ease-out}
+.revo[hidden]{display:none}
+.revc{max-width:560px;width:100%;max-height:90vh;overflow:auto;background:var(--panel);border:1px solid var(--gold);padding:16px;display:grid;gap:12px;justify-items:center;text-align:center}
+.revc img{max-width:100%;max-height:60vh;object-fit:contain}.revc h3{font-size:24px}.revc p{margin:0;line-height:1.5;font-size:17px}
+@keyframes fadein{from{opacity:0;transform:scale(.97)}}
+#mapWrap{position:absolute;inset:0;touch-action:none}#mapC{width:100%;height:100%;display:block}
+#pins{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pin{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;transform-origin:0 0;margin:-34px 0 0 -40px;width:80px}
+.pin i{width:18px;height:18px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--red);border:2px solid #fff;box-shadow:0 2px 6px #000a}
+.pin span{font:800 italic 12px/1.1 var(--tg);text-transform:uppercase;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;text-align:center}
+.pin.hid i{background:#666;border-style:dashed}.pin.hid span{opacity:.7}
+.mapui{position:absolute;left:10px;right:10px;bottom:calc(12px + var(--bot));display:flex;justify-content:space-between;align-items:flex-end;gap:8px;pointer-events:none}.mapui>*{pointer-events:auto}
+.mhint{font:500 13px Inter;color:#fff;background:#000a;padding:6px 10px;transition:opacity 1s}
+.mload{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font:800 italic 18px var(--tg);text-transform:uppercase}
+.pinbox{position:absolute;left:10px;right:10px;top:10px;max-width:420px;max-height:70%;overflow:auto;background:var(--panel);border:1px solid var(--gold);padding:14px;display:grid;gap:10px;z-index:3}
+.pinbox[hidden]{display:none}.pinbox p{margin:0;line-height:1.5}.pimg{width:100%;max-height:220px;object-fit:cover}
+.tg{display:flex;align-items:center;gap:8px;text-transform:none;font:500 15px Inter;color:var(--ink)}.tg input{width:auto}
 </style>
 <div id="det" hidden>
   <header class="bar">
@@ -748,7 +815,7 @@ function doRoll(terms,label,who){
   const T=$('rTot');T.textContent=tot;T.classList.remove('spin');void T.offsetWidth;T.classList.add('spin');
   $('rDet').textContent=parts.join(' ');
   nat===20?pattern([40,40,40,40,120]):nat===1?pattern([140]):pattern([18,40,18]);
-  LOG.unshift({w:who||'',l:label,t:tot,c:nat===20?1:nat===1?-1:0,h:Date.now()});LOG=LOG.slice(0,25);persist();paintLog();openDice();
+  LOG.unshift({w:who||'',l:label,t:tot,c:nat===20?1:nat===1?-1:0,h:Date.now()});try{window.OKJ_roll&&window.OKJ_roll(LOG[0])}catch(e){}LOG=LOG.slice(0,25);persist();paintLog();openDice();
 }
 function paintLog(){$('log').innerHTML=LOG.length?'<div class="div" style="margin:4px 0 2px"><span class="octo"></span></div>'+LOG.map(x=>`<div><span>${esc((x.w?x.w+' · ':'')+x.l)} · ${new Date(x.h).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span><b class="${x.c===1?'c':''}">${x.t}</b></div>`).join(''):''}
 paintLog();
@@ -806,6 +873,7 @@ function renderSheet(id){
  if(h&&h.tipo==='parceiro')return renderParceiro(id);
  if(id==='mestre'){
   P.innerHTML=`<div class="sh"><img src="mestre.webp" alt=""><div><span class="tag" style="--tint:${h.cor}">Mestre</span><h2>O Mestre</h2><p>“${esc(h.titulo)}”</p></div></div>
+  <button class="btn gold big" style="width:100%;margin-top:10px" onclick="window.OKJ_openMesa&&window.OKJ_openMesa('comb')">⚔ Abrir a Mesa: mapa, combate, inimigos</button>
   <div class="box frame"><h3>Mesa <small>fichas da mesa, atualizadas online</small></h3>${HEROES.filter(x=>x.id!=='mestre').map(x=>{const q=sheet(x.id);
    return `<a class="mini${x.estado==='morto'?' isdead':''}" href="#${x.id}"><img src="${esc(imgOf(x))}" alt=""><div><b style="font:15px var(--hd)">${esc(x.nome)}</b> <span style="font-size:12px;color:var(--dim)">Nv ${lvOf(x.id)}${q.divindade?' · ✦ '+esc(divLabel(q)):''} · PV ${num(q.pv)}/${num(q.pvMax)} · PM ${num(q.pm)}/${num(q.pmMax)} · Def ${defesa(q)}${q.cond.length?' · '+esc(q.cond.join(', ')):''}</span><div class="track pv"><i style="width:${pct(num(q.pv),num(q.pvMax))}%"></i></div><div class="track pm"><i style="width:${pct(num(q.pm),num(q.pmMax))}%"></i></div></div></a>`}).join('')}</div>
   <div class="box frame"><h3>Anotações da campanha</h3><textarea id="f_notas" style="min-height:220px" placeholder="NPCs, ganchos, iniciativa, tesouros…">${esc(s.notas)}</textarea></div>
@@ -1344,6 +1412,12 @@ $('edOk').onclick=async()=>{const nome=$('edN').value.trim();if(!nome){toast('D�
 {const _rs2=renderSheet;renderSheet=function(id){_rs2(id);const x=H(id);if(!x||x.tipo==='parceiro'||id==='mestre')return;const ks=HEROES.filter(k=>k.dono===id);if(!ks.length)return;
  const box=document.createElement('div');box.className='box frame';box.innerHTML='<h3>Parceiros <small>cartas ligadas a '+esc(x.nome)+'</small></h3><div class="row">'+ks.map(k=>`<a class="btn" href="#${k.id}">${k.estado==='morto'?'✝ ':''}${esc(k.nome)}</a>`).join('')+'</div>';
  const lv=$('pFicha').querySelector('.lvf');if(lv)lv.before(box);else $('pFicha').append(box)}}
+window.OKJ={H,heroes:()=>HEROES,sheet,persist,toast,esc,imgOf,lvOf,num,parseRoll,uploadImg,pattern,tickHaptic,savePref,CONDS,SBU,SBK,
+ pref:()=>PREF,me:()=>PREF.me,syncNow:()=>syncNow(),
+ iniMod:id=>{const s=sheet(id),k=SK.find(x=>x[0]==='Iniciativa');try{return skillVal(s,k)}catch(e){return 0}},
+ pv:id=>{const s=sheet(id);return {pv:num(s.pv),max:num(s.pvMax)}},
+ setPV:(id,v)=>{const s=sheet(id);s.pv=v;persist();if(curId===id&&tab==='ficha'&&!typingIn($('pFicha')))renderSheet(id)}};
+{const sc=document.createElement('script');sc.src='mesa.js?v=1';document.body.appendChild(sc)}
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>
