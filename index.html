@@ -734,6 +734,18 @@ body.quake{animation:quake .85s cubic-bezier(.36,.07,.19,.97)}
 .aidea{border-color:#a64dff88}.aidea .aq{font-style:italic;font-size:15px}.pform{margin:6px 0}.pform select{flex:1 1 140px}
 .apedido{border-color:var(--gold);box-shadow:0 0 20px #dba64f44}
 .aguide summary{cursor:pointer;font-weight:700}.aguide ol{padding-left:18px;line-height:1.5;font-size:14px}.aguide li{margin:4px 0}
+/* fundo do campo de batalha */
+.arena[style*="--abg"]{background:linear-gradient(180deg,#000b,#0007 40%,#000c),var(--abg) center/cover no-repeat}
+.arena.bg-floresta{background:radial-gradient(ellipse at 50% 30%,#2e5a2a 0%,#13260f 55%,#050a04 100%)}
+.arena.bg-masmorra{background:radial-gradient(ellipse at 50% 40%,#3a3530 0%,#1a1714 55%,#060505 100%)}
+.arena.bg-mar{background:radial-gradient(ellipse at 50% 20%,#2a5f86 0%,#0f2b44 55%,#03101c 100%)}
+.arena.bg-neve{background:radial-gradient(ellipse at 50% 30%,#8fa7bd 0%,#3d5266 55%,#121c26 100%)}
+.arena.bg-vulcao{background:radial-gradient(ellipse at 50% 80%,#a8300c 0%,#4a1206 45%,#120302 100%)}
+.arena.bg-deserto{background:radial-gradient(ellipse at 50% 30%,#a8783a 0%,#5a3c18 55%,#1c1206 100%)}
+.arena.bg-tormenta{background:radial-gradient(ellipse at 50% 40%,#6a0a1a 0%,#2a0410 50%,#060004 100%)}
+.abgb{all:unset;cursor:pointer;margin-left:8px;font:700 11.5px Inter;color:var(--gold);border:1px solid #dba64f88;border-radius:6px;padding:2px 7px;background:#000a}
+.abgbox .chips button{font-size:12.5px}
+.cbsum{grid-template-columns:repeat(3,1fr)}.cbsum div:nth-child(3){grid-column:1/-1;order:4}.cbsum b{font-size:15px;overflow-wrap:anywhere}.cbsum div small:last-child:not(:first-child){display:block;font-size:10px;margin-top:2px}
 </style>
 <dialog id="mgd"><div class="dh"><h3 style="font-size:20px">Adicionar magia</h3><button class="btn ic" onclick="this.closest('dialog').close()" aria-label="Fechar">✕</button></div>
 <input id="mgQ" placeholder="Buscar magia por nome ou efeito (ex.: fogo, cura, invisível)" autocomplete="off" style="margin-top:10px">
@@ -1631,7 +1643,7 @@ window.OKJ={skillParts:(id,n)=>{const s=sheet(id),k=SK.find(x=>x[0]===n);if(!k)r
  iniMod:id=>{const s=sheet(id),k=SK.find(x=>x[0]==='Iniciativa');try{return skillVal(s,k)}catch(e){return 0}},
  pv:id=>{const s=sheet(id);return {pv:num(s.pv),max:num(s.pvMax)}},
  setPV:(id,v)=>{const s=sheet(id);s.pv=v;persist();if(curId===id&&tab==='ficha'&&!typingIn($('pFicha')))renderSheet(id)}};
-{const sc=document.createElement('script');sc.src='mesa.js?v=8';document.body.appendChild(sc);const si=document.createElement('script');si.src='inventario.js?v=1';document.body.appendChild(si);const sc2=document.createElement('script');sc2.src='combos.js?v=1';sc2.onload=()=>{if(curId&&$('cbBox'))$('cbBox').innerHTML=window.OKJ_COMBO.listHTML(curId)};document.body.appendChild(sc2)}
+{const sc=document.createElement('script');sc.src='mesa.js?v=9';document.body.appendChild(sc);const si=document.createElement('script');si.src='inventario.js?v=1';document.body.appendChild(si);const sc2=document.createElement('script');sc2.src='combos.js?v=2';sc2.onload=()=>{if(curId&&$('cbBox'))$('cbBox').innerHTML=window.OKJ_COMBO.listHTML(curId)};document.body.appendChild(sc2)}
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>
