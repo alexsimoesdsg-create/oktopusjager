@@ -153,25 +153,26 @@ function combatHTML(){const c=S.combate;
  ${isM()?`<div class="row" style="margin-top:12px"><button class="btn" data-csort>Reordenar pela iniciativa</button><button class="btn red" data-cend>Encerrar combate</button></div>${Object.keys(S.best).length?`<div class="mbox"><h3>Chamar reforço</h3><div class="row">${Object.entries(S.best).map(([id,b])=>`<button class="btn" data-cadd1="${id}">+ ${esc(b.nome)}</button>`).join('')}</div></div>`:''}`:''}`}
 /* ----- arena de cartas (visual imersivo do combate) ----- */
 let cview='arena',arSel=null,arPrev={},arTurn='';
-function arCard(e,i,c){const p=entryPV(e),x=e.tipo==='pc'?H(e.ref):null,img=x?O.imgOf(x):e.img,dead=x&&x.estado==='morto',down=!dead&&p.max>0&&p.pv<=0,now=i===c.vez,me=e.tipo==='pc'&&e.ref===O.me();
+function arCard(e,i,c,sz){const p=entryPV(e),x=e.tipo==='pc'?H(e.ref):null,img=x?O.imgOf(x):e.img,dead=x&&x.estado==='morto',down=!dead&&p.max>0&&p.pv<=0,now=i===c.vez,me=e.tipo==='pc'&&e.ref===O.me();
  const pct=p.max?Math.max(0,Math.min(100,p.pv/p.max*100)):0,showN=e.tipo==='pc'||isM();
- return `<button class="acard ${e.tipo}${now?' now':''}${dead?' dead':''}${down?' down':''}${me?' me':''}${arSel===e.k?' sel':''}" data-ak="${e.k}" style="--i:${i}">
+ return `<button class="acard ${sz||''} ${e.tipo}${now?' now':''}${dead?' dead':''}${down?' down':''}${me?' me':''}${arSel===e.k?' sel':''}" data-ak="${e.k}" style="--i:${i}">
   <div class="aimg">${img?`<img src="${esc(img)}" alt="">`:'<i>☠</i>'}${dead?'<span class="atag">CAIU</span>':down?`<span class="atag">${e.tipo==='pc'?'CAÍDO':'DERROTADO'}</span>`:''}<b class="aini">${e.ini}</b></div>
   <span class="anm">${esc(e.nome)}</span>
   ${showN?`<div class="ahp"><i style="width:${pct}%;--h:${pct>50?'#5fd068':pct>25?'#e8b23a':'#e0473a'}"></i></div>`:''}
   <small>${showN?(p.max?`${p.pv}/${p.max}`:'—'):esc(healthWord(e))}${(e.cond||[]).length?' · '+esc(e.cond.map(k=>k.n).join(', ')):''}</small></button>`}
 function arenaHTML(c){const cur=c.ordem[c.vez]||{},foes=[],pcs=[];c.ordem.forEach((e,i)=>(e.tipo==='pc'?pcs:foes).push([e,i]));
- const sel=arSel&&c.ordem.find(e=>e.k===arSel);
+ const sel=arSel&&c.ordem.find(e=>e.k===arSel);const ti=sel&&sel.k!==cur.k?c.ordem.indexOf(sel):-1;
  const myTurn=cur.tipo==='pc'&&cur.ref===O.me();
+ const strip=(L,lbl,cls)=>`<div class="astrip ${cls}"><span>${lbl}</span><div class="ascroll" style="--n:${L.length}">${L.map(([e,i])=>arCard(e,i,c,'mini')).join('')||'<em class="calc">—</em>'}</div></div>`;
  return `<div class="vtog"><button class="on" data-cview="arena">🃏 Arena</button><button data-cview="lista">☰ Lista</button></div>
  <div class="arena${myTurn?' myturn':''}">
   <div class="atop"><span>Rodada <b>${c.rodada}</b></span><span class="avez">${myTurn?'⚔ SUA VEZ':'Vez de <b>'+esc(cur.nome||'')+'</b>'}</span></div>
-  <div class="arow foes" style="--n:${foes.length}">${foes.map(([e,i])=>arCard(e,i,c)).join('')||'<p class="calc">Sem inimigos</p>'}</div>
-  <div class="avs"><span>⚔</span></div>
-  <div class="arow pcs" style="--n:${pcs.length}">${pcs.map(([e,i])=>arCard(e,i,c)).join('')}</div>
-  <div class="asplash" id="aSplash"></div><div class="afx" id="aFx"></div>
+  <div class="astage${ti>=0?' two':''}"><div class="aslot"><i class="alab now">${myTurn?'VOCÊ':'NA VEZ'}</i>${cur.k?arCard(cur,c.vez,c,'big'):''}</div>${ti>=0?`<div class="avs2">⚔</div><div class="aslot"><i class="alab tg">${sel.tipo==='npc'?'ALVO':'SELECIONADO'}</i>${arCard(sel,ti,c,'big')}</div>`:''}</div>
+  ${strip(foes,'Inimigos','foes')}${strip(pcs,'Heróis','pcs')}
+  <div class="asplash" id="aSplash"></div>
  </div>
- ${sel?arPanel(sel):`<p class="calc acen">${isM()?'Toque numa carta para mudar PV e condições.':'Toque num inimigo para ver o que se sabe dele.'}</p>`}
+ ${sel?arPanel(sel):`<p class="calc acen">${isM()?'Toque numa carta para mudar PV e condições.':'Toque num inimigo para ver o que se sabe dele e escolher o alvo.'}</p>`}
+ ${isM()?mestreAids(c):''}
  ${!isM()&&myEntry()?actHTML(c,myTurn):''}
  ${isM()?pcs.filter(([e])=>{const x=H(e.ref),q=entryPV(e);return x&&x.estado!=='morto'&&q.max>0&&q.pv<=0}).map(([e])=>`<div class="adown"><span>💀 <b>${esc(e.nome)}</b> está com ${entryPV(e).pv} PV.</span><button class="btn red" data-akill="${e.ref}">✝ Marcar como morto</button></div>`).join(''):''}
  ${isM()?`<div class="row cbtn"><button class="btn" data-cprev>‹ Voltar</button><button class="btn gold big" data-cnext>Próximo turno ›</button></div><div class="row" style="margin-top:8px"><button class="btn red" data-cend>Encerrar combate</button></div>`:''}`}
@@ -220,7 +221,8 @@ function logMesa(l,t,c,fx){const me=O.me(),x=me&&H(me);window.OKJ_roll({w:x?x.no
 function myEntry(){const c=S.combate;return c&&c.ordem.find(e=>e.tipo==='pc'&&e.ref===O.me())}
 function targetOf(){const c=S.combate;const t=arSel&&c.ordem.find(e=>e.k===arSel);return t&&t.tipo==='npc'?t:null}
 function skillRoll(sk,label){const me=O.me(),b=O.skill(me,sk),n=d20(),tot=n+b;logMesa(label+' ('+sk+')',tot,n===20?1:n===1?-1:0);actRes={k:'info',big:String(tot),t:`${label}: d20 ${n} ${b>=0?'+':''}${b} = ${tot}`,s:n===20?'20 natural!':n===1?'1 natural…':'O mestre compara com o teste do alvo.'};pattern([18,40,18]);paintTab()}
-function attack(i){const me=O.me(),sh=O.sheet(me),a=(sh.ataques||[])[i],c=S.combate;if(!a)return;const tg=targetOf();
+function attack(i){const me=O.me(),sh=O.sheet(me),a=(sh.ataques||[])[i];if(!a)return;attackWith(a)}
+function attackWith(a,fxn){const me=O.me(),c=S.combate;const tg=targetOf();
  const b=toInt(a.b),n=d20(),tot=n+b,cr=critOf(a.c),nm=tg?tg.nome:'alvo';
  if(!tg){logMesa(`Ataque com ${a.n}`,tot,n===20?1:n===1?-1:0);actRes={k:'info',big:String(tot),t:`Ataque com ${a.n}: d20 ${n} ${b>=0?'+':''}${b} = ${tot}`,s:'Toque num inimigo antes para o app calcular sozinho.'};paintTab();return}
  const def=+tg.def||0;
@@ -228,7 +230,7 @@ function attack(i){const me=O.me(),sh=O.sheet(me),a=(sh.ataques||[])[i],c=S.comb
  const hit=tot>=def,crit=hit&&n>=cr.m;
  if(!hit){logMesa(`Ataque com ${a.n} em ${nm}: errou`,tot,n===1?-1:0);actRes={k:'miss',big:'ERROU',t:`d20 ${n} ${b>=0?'+':''}${b} = ${tot}`,s:'Não passou da Defesa dele.'};pattern([120]);arTone(140,.3,'sawtooth',.12);paintTab();return}
  const r=rollTerms(a.d,crit?cr.x:0)||{tot:0,det:'?'};tg.pv=(+tg.pv||0)-r.tot;saveCombate();
- const myk='p_'+me;actRes={k:crit?'crit':'hit',big:crit?'CRÍTICO!':'ACERTOU!',t:`${r.tot} de dano em ${nm}`,s:`Ataque ${tot} (d20 ${n}). Dano: ${r.det}${crit?' · dados ×'+cr.x:''}`};paintTab();logMesa(`${crit?'CRÍTICO! ':''}${a.n} em ${nm}: ${r.tot} de dano`,tot,crit?1:0,{t:fxOf(me),to:tg.k,from:myk,crit});
+ const myk='p_'+me;actRes={k:crit?'crit':'hit',big:crit?'CRÍTICO!':'ACERTOU!',t:`${r.tot} de dano em ${nm}`,s:`Ataque ${tot} (d20 ${n}). Dano: ${r.det}${crit?' · dados ×'+cr.x:''}`};paintTab();logMesa(`${crit?'CRÍTICO! ':''}${a.n} em ${nm}: ${r.tot} de dano`,tot,crit?1:0,{t:fxOf(me),to:tg.k,from:myk,crit,n:fxn});
  pattern(crit?[40,40,40,40,160]:[30,30,60])}
 function usePower(kind,i){const me=O.me(),sh=O.sheet(me);let nm,pm=0,txt='',ez='';
  if(kind==='mg'){nm=sh.mg[i];const d=window.T20M&&window.T20M.find(m=>m[0]===nm);pm=d?PMC[d[1]]||0:0;if(d){txt=d[9];ez=d[10]}}
@@ -237,12 +239,39 @@ function usePower(kind,i){const me=O.me(),sh=O.sheet(me);let nm,pm=0,txt='',ez='
 function spendPw(){const r=actRes;if(!r)return;const me=O.me(),sh=O.sheet(me),pm=+($('pwPM')?$('pwPM').value:r.pm)||0;
  if(pm>0){if(+sh.pm<pm){toast('PM insuficientes');return}sh.pm=String(+sh.pm-pm);O.persist();O.syncNow()}
  {const tg=targetOf();actRes={k:'info',big:'✦',t:`${r.nm}${pm?` · –${pm} PM (restam ${sh.pm})`:''}`,s:'Se tiver dano ou teste, use "Rolar dados" abaixo.'};paintTab();logMesa(`usou ${r.nm}${pm?` (–${pm} PM)`:''}`,pm?'–'+pm+' PM':'✦',0,{t:r.kind==='mg'?'arcano':fxOf(me),to:tg?tg.k:'p_'+me,from:'p_'+me,n:r.nm})}}
+function useCombo(i){const me=O.me(),sh=O.sheet(me),CB=window.OKJ_COMBO;if(!CB)return;const cb=CB.combos(sh)[i];if(!cb)return;const t=CB.totals(me,cb);
+ if(t.pm){if(num(sh.pm)<t.pm){toast(`Faltam PM: precisa de ${t.pm}, tem ${sh.pm||0}`);return}sh.pm=String(num(sh.pm)-t.pm);O.persist();O.syncNow()}
+ if(t.hasAtk){attackWith({n:cb.n,b:sgn(t.ba),d:t.dmg,c:t.crit},cb.n);if(t.pm&&actRes)actRes.s=(actRes.s||'')+` · –${t.pm} PM (restam ${sh.pm})`;paintTab();return}
+ const tg=targetOf(),r=rollTerms(t.dmg);actRes={k:'info',big:r?String(r.tot):'✦',t:`${cb.n}${tg?' em '+tg.nome:''}${r?': '+r.tot+' de dano':''}`,s:`${t.pm?'–'+t.pm+' PM (restam '+sh.pm+') · ':''}Se a magia permite resistência, o mestre rola o teste do alvo.${r?' Dano: '+r.det:''}`};paintTab();
+ logMesa(`${cb.n}${tg?' em '+tg.nome:''}${r?': '+r.tot+' de dano (se falhar na resistência)':''}`,r?r.tot:'✦',0,{t:'arcano',to:tg?tg.k:'p_'+me,from:'p_'+me,n:cb.n})}
+const num=v=>Number(v)||0;
+/* ações fora das regras: ideias dos jogadores e ajuda para o mestre */
+const SKW=[[/convenc|negoci|pedir|acalm|persuad|implor|subornar/,'Diplomacia'],[/engan|ment|blef|fing|distra|disfar/,'Enganação'],[/amea[cç]|assust|intimid|grit|rugir/,'Intimidação'],[/pul|equilibr|acrob|rolar|balan[cç]|cambalh|desviar/,'Acrobacia'],[/empurr|levant|quebr|escal|arremess|corr|nad|segur|puxar|derrub/,'Atletismo'],[/escond|furtiv|sorrat|silenc/,'Furtividade'],[/toc|cant|dan[cç]|atu|piada|poema|discurso/,'Atuação'],[/lembr|saber|conhe|identific/,'Conhecimento'],[/magia|runa|arcan|ritual|feiti/,'Misticismo'],[/rez|deus|divin|or[aá]/,'Religião'],[/observ|procur|not|ouv|vigi/,'Percepção'],[/cur|ferid|estanc|enfaix/,'Cura'],[/fechadur|armadilh|abrir|roubar|bols/,'Ladinagem'],[/animal|cavalo|montar|bicho/,'Adestramento'],[/mir|acert|atir|lan[cç]ar/,'Pontaria']];
+const sugSk=t=>{t=nrm(t);const f=SKW.find(([r])=>r.test(t));return f?f[1]:'Atletismo'};
+const SKL=['Acrobacia','Adestramento','Atletismo','Atuação','Cavalgar','Conhecimento','Cura','Diplomacia','Enganação','Fortitude','Furtividade','Guerra','Intimidação','Intuição','Investigação','Jogatina','Ladinagem','Luta','Misticismo','Nobreza','Ofício','Percepção','Pilotagem','Pontaria','Reflexos','Religião','Sobrevivência','Vontade'];
+const CDS=[[10,'Fácil'],[15,'Média'],[20,'Difícil'],[25,'Muito difícil'],[30,'Quase impossível']];
+function pedidoForm(k,ref,txt){const sk=sugSk(txt||'');return `<div class="row wrap pform" data-pk="${k}"><select data-pf="sk">${SKL.map(n=>`<option${n===sk?' selected':''}>${n}</option>`).join('')}</select><select data-pf="cd">${CDS.map(([v,n])=>`<option value="${v}"${v===15?' selected':''}>${n} (CD ${v})</option>`).join('')}</select><select data-pf="bn"><option value="2">Ideia criativa: +2</option><option value="0" selected>Sem bônus</option><option value="-2">Situação ruim: –2</option></select><button class="btn gold" data-ped="${ref}">Pedir teste</button></div>`}
+function mestreAids(c){const id=(c.ideias||[]);const pcs=c.ordem.filter(e=>e.tipo==='pc');
+ return `${id.map((x,i)=>`<div class="mbox aidea"><h3>🎭 ${esc(x.nome)} quer fazer algo <small>fora das regras?</small></h3><p class="aq">“${esc(x.t)}”</p>
+  <p class="calc">Sugestão: teste de <b>${sugSk(x.t)}</b>. Se fizer sentido e for divertido, deixe tentar.</p>${pedidoForm('i'+i,x.ref,x.t)}
+  <div class="row wrap"><button class="btn" data-iok="${i}">✅ Pode, sem teste</button><button class="btn ghost" data-ino="${i}">✋ Não dá agora</button></div></div>`).join('')}
+ ${c.pedido?`<div class="mbox"><p class="calc">⏳ Esperando ${esc((H(c.pedido.ref)||{}).nome||'')} rolar ${esc(c.pedido.sk)} (CD ${c.pedido.cd}). <button class="btn ghost" data-pedx>Cancelar</button></p></div>`:''}
+ <details class="mbox aguide"><summary>🎭 Ajuda: jogador fez algo que não está nas regras</summary>
+  <ol><li><b>Diga "sim, e…" ou "sim, mas…"</b> em vez de "não". Só negue se for impossível na história.</li>
+  <li><b>Escolha a perícia mais próxima</b> do que ele descreveu (o app sugere). Conversar = Diplomacia, enganar = Enganação, força bruta = Atletismo, malabarismo = Acrobacia.</li>
+  <li><b>Escolha a dificuldade:</b> Fácil 10 · Média 15 · Difícil 20 · Muito difícil 25 · Quase impossível 30.</li>
+  <li><b>Recompense criatividade</b> com +2. Situação ruim (escuro, ferido, pressa): –2.</li>
+  <li><b>Defina o custo:</b> algo rápido gasta a ação padrão; algo demorado, a rodada inteira (ação completa).</li>
+  <li><b>Se falhar, a história anda mesmo assim</b>: algo dá errado de um jeito interessante, mas o jogo não trava.</li></ol>
+  <p class="olab">Pedir um teste agora</p><div class="row wrap"><select data-pf="who">${pcs.map(e=>`<option value="${e.ref}">${esc(e.nome)}</option>`).join('')}</select></div>${pedidoForm('g','?','')}</details>`}
+function pedidoHTML(c){const p=c&&c.pedido;if(!p||p.ref!==O.me())return '';return `<div class="mbox apedido"><h3>🎲 O mestre pede um teste</h3><p>${p.t?'“'+esc(p.t)+'” · ':''}Teste de <b>${esc(p.sk)}</b>${p.bn?` (${p.bn>0?'+':''}${p.bn} de circunstância)`:''}</p><button class="btn gold big" data-pedroll>Rolar ${esc(p.sk)} ${sgn(O.skill(O.me(),p.sk)+num(p.bn))}</button></div>`}
 function actHTML(c,mine){const me=O.me(),sh=O.sheet(me),x=H(me),tg=targetOf();
- const tabs=[['atk','⚔ Atacar'],['man','🤼 Manobras'],['soc','🗣 Social'],['pw','✦ Poderes'],['mg','✨ Magias'],['it','🎒 Itens'],['fal','💬 Falar'],['def','🛡 Defesa']];
+ const tabs=[['atk','⚔ Atacar'],['man','🤼 Manobras'],['soc','🗣 Social'],['pw','✦ Poderes'],['mg','✨ Magias'],['it','🎒 Itens'],['fal','💬 Falar'],['idea','🎭 Ideia'],['def','🛡 Defesa']];
  const R=actRes;let res='';
  if(R&&R.k!=='pw')res=`<div class="ares ${R.k}"><b>${esc(R.big)}</b><span>${esc(R.t)}</span><small>${esc(R.s||'')}</small></div>`;
  let body='';
- if(actTab==='atk')body=`${(sh.ataques||[]).length?(sh.ataques||[]).map((a,i)=>`<button class="aact" data-atk="${i}"><b>${esc(a.n||'Ataque')}</b><small>${esc(a.b||'+0')} · ${esc(a.d||'?')} · crít ${esc(a.c||'x2')}</small></button>`).join(''):'<p class="calc">Sem ataques na ficha. Abra o inventário, toque na arma e em "Pôr nos ataques".</p>'}
+ const CBL=window.OKJ_COMBO?window.OKJ_COMBO.combos(sh):[];
+ if(actTab==='atk')body=`${CBL.length?`<p class="olab">⚡ Seus combos</p>${CBL.map((cb,i)=>{const t=window.OKJ_COMBO.totals(me,cb);return `<button class="aact cb" data-acb="${i}"><b>⚡ ${esc(cb.n)}</b><small>${t.pm?t.pm+' PM · ':''}${t.hasAtk?'d20 '+sgn(t.ba)+' · ':''}${esc(t.dmg||'')}</small><em>${esc((cb.parts||[]).map(p=>p.n).concat(t.a?[t.a.n]:[]).join(' + '))}</em></button>`}).join('')}<p class="olab">Ataques simples</p>`:''}${(sh.ataques||[]).length?(sh.ataques||[]).map((a,i)=>`<button class="aact" data-atk="${i}"><b>${esc(a.n||'Ataque')}</b><small>${esc(a.b||'+0')} · ${esc(a.d||'?')} · crít ${esc(a.c||'x2')}</small></button>`).join(''):'<p class="calc">Sem ataques na ficha. Abra o inventário, toque na arma e em "Pôr nos ataques".</p>'}
   <div class="aout">${OUT.map(([n,r,z],i)=>`<details class="ivrule"><summary><b>${n}</b><i>?</i></summary><p><b>Regra:</b> ${r}</p><p class="ez"><b>Pra entender fácil:</b> ${z}</p><button class="btn" data-aout="${i}">Fazer</button></details>`).join('')}</div>`;
  if(actTab==='man')body=MAN.map(([n,sk,r,z],i)=>`<details class="ivrule"><summary><b>${n}</b> <span>${sk} ${sgn(O.skill(me,sk))}</span><i>?</i></summary><p><b>Regra:</b> ${r}</p><p class="ez"><b>Pra entender fácil:</b> ${z}</p><button class="btn gold" data-aman="${i}">Tentar ${n.toLowerCase()}</button></details>`).join('');
  if(actTab==='soc')body=SOC.map(([n,sk,r,z],i)=>`<details class="ivrule"><summary><b>${n}</b> <span>${sk} ${sgn(O.skill(me,sk))}</span><i>?</i></summary><p><b>Regra:</b> ${r}</p><p class="ez"><b>Pra entender fácil:</b> ${z}</p><button class="btn gold" data-asoc="${i}">Rolar ${sk}</button></details>`).join('')+`<label class="asel">Outra perícia<select data-askill><option value="">Escolha…</option>${['Acrobacia','Adestramento','Atletismo','Atuação','Cavalgar','Conhecimento','Cura','Diplomacia','Enganação','Furtividade','Guerra','Intimidação','Intuição','Investigação','Jogatina','Ladinagem','Luta','Misticismo','Nobreza','Ofício','Percepção','Pilotagem','Pontaria','Religião','Sobrevivência'].map(n=>`<option>${n}</option>`).join('')}</select></label>`;
@@ -250,15 +279,20 @@ function actHTML(c,mine){const me=O.me(),sh=O.sheet(me),x=H(me),tg=targetOf();
  if(actTab==='mg')body=(sh.mg||[]).length?(sh.mg||[]).map((n,i)=>{const d=window.T20M&&window.T20M.find(m=>m[0]===n);return `<button class="aact" data-amg="${i}"><b>${esc(n)}</b><small>${d?d[1]+'º círculo · '+(PMC[d[1]]||'?')+' PM · '+esc(d[4]):''}</small></button>`}).join(''):'<p class="calc">Nenhuma magia na ficha.</p>';
  if(actTab==='it'){const L=(sh.inv||[]).map((it,i)=>[it,i]).filter(([it])=>['alquimico','pocao','comida'].includes(it.c)||it.ct==='consumivel');body=L.length?L.map(([it,i])=>`<button class="aact" data-ait="${i}"><b>${esc(it.n)}${+it.q>1?' ×'+it.q:''}</b><small>Usar (gasta 1)</small></button>`).join(''):'<p class="calc">Nenhum consumível no inventário.</p>'}
  if(actTab==='fal')body=`<textarea id="aFala" maxlength="200" placeholder="O que ${esc(x?x.nome:'você')} diz? Ex.: Rendam-se ou provem minha lâmina!"></textarea><div class="row"><button class="btn gold" data-afala>Falar para a mesa</button></div><p class="calc">A fala aparece para todos, em cima da sua carta. Bom para role play, provocar ou negociar.</p>`;
+ if(actTab==='idea')body=`<textarea id="aIdea" maxlength="240" placeholder="Descreva o que quer fazer. Ex.: cortar a corda do lustre para cair em cima do ogro"></textarea><div class="row"><button class="btn gold" data-aidea>Mandar para o mestre</button></div><p class="calc">Não está nas regras? Sem problema: o mestre recebe sua ideia e decide se pede um teste, se deixa ou não.</p>`;
  if(actTab==='def')body=`<div class="adef"><div><small>Sua Defesa</small><b>${O.defesa(sh)}</b></div><div><small>PV</small><b>${sh.pv||0}/${sh.pvMax||0}</b></div><div><small>PM</small><b>${sh.pm||0}/${sh.pmMax||0}</b></div></div><p class="calc">Quando o mestre pedir um teste de resistência, toque abaixo.</p><div class="row wrap">${['Fortitude','Reflexos','Vontade','Iniciativa'].map(k=>`<button class="btn" data-ares="${k}">${k} ${sgn(O.skill(me,k))}</button>`).join('')}</div>`;
  let pwbox='';if(R&&R.k==='pw')pwbox=`<div class="mbox apw"><h3>${esc(R.nm)}</h3>${R.txt?`<p><b>Regra:</b> ${esc(R.txt)}</p>`:''}${R.ez?`<p class="ez"><b>Pra entender fácil:</b> ${esc(R.ez)}</p>`:''}<label>PM a gastar<input id="pwPM" type="number" min="0" value="${R.pm}"></label><div class="row"><button class="btn gold" data-apwgo>Usar</button><button class="btn ghost" data-apwx>Cancelar</button></div></div>`;
- return `<div class="mbox aturn${mine?' mine':''}"><h3>${mine?'⚔ Sua vez, '+esc(x?x.nome:''):'Suas ações'} <small>${tg?'Alvo: <b>'+esc(tg.nome)+'</b>':mine?'toque num inimigo para escolher o alvo':''}</small></h3>
+ return pedidoHTML(c)+`<div class="mbox aturn${mine?' mine':''}"><h3>${mine?'⚔ Sua vez, '+esc(x?x.nome:''):'Suas ações'} <small>${tg?'Alvo: <b>'+esc(tg.nome)+'</b>':mine?'toque num inimigo para escolher o alvo':''}</small></h3>
  ${res}<div class="atabs">${tabs.map(([k,n])=>`<button class="${actTab===k?'on':''}" data-atab="${k}">${n}</button>`).join('')}</div>${pwbox}<div class="abody">${body}</div>
  <div class="row aroll"><input id="aRoll" placeholder="Rolar dados: 2d6+3" autocomplete="off"><button class="btn" data-aroll>Rolar</button></div>
  ${mine?'<button class="btn gold big" data-aend>Terminar meu turno ›</button>':''}</div>`}
 function actClick(d,b){const me=O.me(),sh=me&&O.sheet(me);if(!sh)return false;
  if(d.atab){actTab=d.atab;actRes=null;if(actTab==='pw'&&O.needP)O.needP(()=>paintTab());if(actTab==='mg'&&O.needM)O.needM(()=>paintTab());paintTab();return true}
  if(d.atk!==undefined){attack(+d.atk);return true}
+ if(d.acb!==undefined){useCombo(+d.acb);return true}
+ if('aidea' in d){const t=($('aIdea').value||'').trim();if(!t)return true;const c=S.combate;c.ideias=c.ideias||[];c.ideias.push({id:rid(),ref:me,nome:H(me).nome,t,em:Date.now()});saveCombate();logMesa('🎭 ideia: "'+t+'"','🎭');actRes={k:'info',big:'🎭',t:'Ideia enviada ao mestre',s:'Ele vai decidir: pedir um teste, deixar ou não.'};paintTab();return true}
+ if('pedroll' in d){const c=S.combate,p=c&&c.pedido;if(!p)return true;const b0=O.skill(me,p.sk)+num(p.bn),n=d20(),tot=n+b0,ok=tot>=p.cd;c.pedido=null;saveCombate();
+  logMesa(`${p.sk}${p.t?' ('+p.t+')':''}: ${ok?'SUCESSO':'FALHOU'}`,tot,n===20?1:n===1?-1:0);actRes={k:ok?'hit':'miss',big:ok?'SUCESSO!':'FALHOU',t:`${p.sk}: d20 ${n} ${sgn(b0)} = ${tot}`,s:ok?'Conseguiu! O mestre narra o resultado.':'Não deu certo… mas a história continua.'};pattern(ok?[30,30,60]:[120]);paintTab();return true}
  if(d.aman!==undefined){const m=MAN[+d.aman],tg=targetOf();skillRoll(m[1],m[0]+(tg?' '+tg.nome:''));return true}
  if(d.asoc!==undefined){const m=SOC[+d.asoc],tg=targetOf();skillRoll(m[1],m[0]+(tg?' '+tg.nome:''));return true}
  if(d.aout!==undefined){const m=OUT[+d.aout];logMesa(m[0],'➜');actRes={k:'info',big:m[0],t:'Avisado à mesa.',s:m[0]==='Investida'?'Lembre: +2 no próximo ataque e –2 na Defesa até seu próximo turno.':''};paintTab();return true}
@@ -397,6 +431,14 @@ function onBodyClick(e){const b=e.target.closest('button');if(!b)return;const IV
  if(d.ddelr){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Toque de novo';return}upsert('t_diario',d.ddelr,Object.assign({},S.diario[d.ddelr],{apagado:true}));delete S.diario[d.ddelr];paintTab();return}
  if(d.cdel!==undefined){const s=O.sheet(O.me());s.caderno.splice(+d.cdel,1);O.persist();O.syncNow();paintTab();return}
  if(S.tab==='comb'&&!isM()&&actClick(d,b))return;
+ if(S.tab==='comb'&&isM()&&c){
+  if(d.iok!==undefined){const x=c.ideias.splice(+d.iok,1)[0];saveCombate();window.OKJ_roll({w:'Mestre',l:`✅ ${x.nome} pode: "${x.t}"`,t:'✅'});paintTab();return}
+  if(d.ino!==undefined){const x=c.ideias.splice(+d.ino,1)[0];saveCombate();window.OKJ_roll({w:'Mestre',l:`✋ Não deu: "${x.t}"`,t:'✋'});paintTab();return}
+  if(d.ped){const f=b.closest('.pform'),g=k=>f.querySelector(`[data-pf="${k}"]`).value;let ref=d.ped,t='';const pk=f.dataset.pk;
+   if(ref==='?')ref=(b.closest('details').querySelector('[data-pf="who"]')||{}).value;
+   if(pk[0]==='i'){const x=c.ideias.splice(+pk.slice(1),1)[0];t=x.t}
+   c.pedido={ref,sk:g('sk'),cd:+g('cd'),bn:+g('bn'),t};saveCombate();toast('Pedido enviado a '+(H(ref)||{}).nome);paintTab();return}
+  if('pedx' in d){c.pedido=null;saveCombate();paintTab();return}}
  if(d.akill){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Toque de novo: '+H(d.akill).nome+' morre de verdade';setTimeout(()=>{if(b.isConnected){b.dataset.ok='';b.textContent='✝ Marcar como morto'}},4000);return}O.kill&&O.kill(d.akill);arSel=null;setTimeout(paintTab,400);return}
  if(d.asel!==undefined){arSel=d.asel||null;paintTab();return}
  if(b.classList.contains('acard')){arSel=arSel===b.dataset.ak?null:b.dataset.ak;paintTab();return}
